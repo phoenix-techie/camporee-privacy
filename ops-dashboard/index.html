@@ -323,7 +323,7 @@ function drawOff(){
   h+=table(["Name","BSG ID","Role","District","Phone","Status",""],S.officials.map(function(o){
     var adm=o.role==="main_admin";
     return "<tr><td><b>"+esc(o.name)+"</b></td><td>"+esc(o.bsgId)+"</td><td>"+esc(S.roles[o.role]||o.role)+"</td><td>"+esc(o.district)+"</td><td>"+esc(o.phone)+"</td><td>"+(o.active?"<span class='pill'>active</span>":"<span class='pill off'>inactive</span>")+"</td><td>"+(adm?"":"<button class='btn sec sm' data-a='edito' data-id='"+esc(o.bsgId)+"'>Edit</button> <button class='btn sec sm' data-a='pin' data-id='"+esc(o.bsgId)+"'>Reset PIN</button>")+"</td></tr>"}))+"</div>";
-  $("t-off").innerHTML=h;
+  h+=testBox();$("t-off").innerHTML=h;
 }
 function roleOpts(sel){return Object.keys(S.roles).filter(function(r){return r!=="main_admin"}).map(function(r){return "<option value='"+esc(r)+"'"+(r===sel?" selected":"")+">"+esc(S.roles[r])+"</option>"}).join("")}
 function offForm(o,isNew){
@@ -446,6 +446,35 @@ function drawIns(){
   var s=$("ins_f");if(s)s.onchange=function(){INS.filter=s.value;render()};
 }
 
+// ---------- Test data tools ----------
+function testBox(){
+  return "<div class='box'><h3>Test data tools</h3><div class='mut'>Test officials use IDs BSG999000001 to BSG999000030. This removes them, their PINs, their programme mappings and any sample scans or marks flagged as test. Participants, real officials, programmes and bases are not touched.</div><div style='margin-top:8px'><button class='btn sec' data-a='testdel'>Remove test data (admin PIN)</button></div></div>";
+}
+function testDlg(){
+  dlg("<h3 style='margin-top:0'>Remove test data</h3><div class='mut'>Enter the admin PIN to confirm. This cannot be undone.</div><label class='f'>Admin PIN</label><input id='td_pin' type='password' inputmode='numeric' maxlength='4'><div id='td_msg' class='mut' style='margin-top:8px'></div><div style='margin-top:12px'><button class='btn' data-a='testgo'>Remove</button> <button class='btn sec' data-a='close'>Cancel</button></div>");
+}
+async function testGo(){
+  var pin=$("td_pin").value.trim(),msg=$("td_msg");
+  if(!/^\d{4}$/.test(pin)){msg.textContent="Enter the 4-digit PIN.";return}
+  try{
+    var s=await getDoc(doc(db,"sessions",auth.currentUser.uid));
+    var h=await sha("camporee2026|"+me.bsgId+"|"+pin);
+    if(!s.exists()||s.data().pinHash!==h){msg.textContent="Wrong PIN.";return}
+    msg.textContent="Removing...";
+    var T=/^BSG999\d{6}$/,n={off:0,asg:0,flag:0};
+    var offs=await getDocs(collection(db,"officials"));
+    for(const d of offs.docs){if(T.test(d.id)){try{await deleteDoc(doc(db,"credentials",d.id))}catch(e){}await deleteDoc(d.ref);n.off++}}
+    var asg=await getDocs(collection(db,"assignments"));
+    for(const d of asg.docs){if(T.test(d.data().officialBsgId||"")){await deleteDoc(d.ref);n.asg++}}
+    for(const c of ["scans","attendance","meals","scores"]){
+      var q=await getDocs(query(collection(db,c),where("test","==",true)));
+      for(const d of q.docs){await deleteDoc(d.ref);n.flag++}
+    }
+    await audit("remove_test_data","officials "+n.off+", assignments "+n.asg+", flagged records "+n.flag);
+    closeDlg();toast("Removed: "+n.off+" test officials, "+n.asg+" mappings, "+n.flag+" flagged records.");
+  }catch(e){msg.textContent="Failed: "+(e.message||e)}
+}
+
 // ---------- Logs ----------
 function drawLogs(){
   $("t-logs").innerHTML="<div class='box'><h3>Activity log (latest 200)</h3>"+table(["Time","Action","By","Details"],S.audit.map(function(a){
@@ -466,6 +495,8 @@ document.addEventListener("click",function(e){
   else if(a==="pin")resetPin(b.dataset.id);
   else if(a==="close")closeDlg();
   else if(a==="insload")loadIns();
+  else if(a==="testdel")testDlg();
+  else if(a==="testgo")testGo();
   else if(a==="scan"){$("camwrap").innerHTML="<video id='cam' playsinline muted></video><div class='mut'>Hold the BSG ID card QR in front of the camera.</div>";scanQr($("cam"),function(id){$("camwrap").innerHTML="<span class='pill live'>Scanned "+esc(id)+"</span>";lookupId(id)})}
 });
 document.addEventListener("change",function(e){var b=e.target.closest("[data-a='asg']");if(b)setAsg(asProg,b.dataset.o,b.checked)});
