@@ -470,9 +470,34 @@ async function simRun(){
   }catch(e){out.push("ERROR "+(e.code||e.message))}
   window.__simOut=out;var mm=$("sim_msg");if(mm)mm.innerHTML="<br>"+out.map(esc).join("<br>");toast("Sample test activity done");
 }
+function resetDlg(){
+  dlg("<h3 style='margin-top:0'>Reset all scans and marks</h3><div class='mut'>This deletes ALL attendance, base scans, meal scans and judges' marks for every programme (test or real), plus the daily counters. Participants, officials, programmes, bases and mappings are kept. It cannot be undone. Enter the admin PIN to confirm.</div><label class='f'>Admin PIN</label><input id='td_pin' type='password' inputmode='numeric' maxlength='4'><div id='td_msg' class='mut' style='margin-top:8px'></div><div style='margin-top:12px'><button class='btn' data-a='resetgo'>Delete everything</button> <button class='btn sec' data-a='close'>Cancel</button></div>");
+}
+async function resetGo(){
+  var pin=$("td_pin").value.trim(),msg=$("td_msg");
+  if(!/^\d{4}$/.test(pin)){msg.textContent="Enter the 4-digit PIN.";return}
+  try{
+    var s=await getDoc(doc(db,"sessions",auth.currentUser.uid));
+    var h=await sha("camporee2026|"+me.bsgId+"|"+pin);
+    if(!s.exists()||s.data().pinHash!==h){msg.textContent="Wrong PIN.";return}
+    msg.textContent="Deleting...";
+    var res=[];
+    for(const c of ["scores","scans","meals","attendance","stats"]){
+      try{
+        var q=await getDocs(collection(db,c)),docs=q.docs,cnt=0;
+        for(var i=0;i<docs.length;i+=400){var b=writeBatch(db);docs.slice(i,i+400).forEach(function(d){b.delete(d.ref)});await b.commit();cnt+=Math.min(400,docs.length-i)}
+        res.push(c+" "+cnt);
+      }catch(e){res.push(c+" FAILED "+(e.code||e.message))}
+    }
+    await audit("reset_all_scans_marks",res.join(", "));
+    window.__resetOut=res;
+    closeDlg();toast("Reset done: "+res.join(", "));
+  }catch(e){msg.textContent="Failed: "+(e.message||e)}
+}
+
 // ---------- Test data tools ----------
 function testBox(){
-  return "<div class='box'><h3>Test data tools</h3><div class='mut'>Test officials use IDs BSG999000001 to BSG999000030. This removes them, their PINs, their programme mappings and any sample scans or marks flagged as test. Participants, real officials, programmes and bases are not touched.</div><div style='margin-top:8px'><button class='btn' data-a='testsim'>Create sample test activity</button> <span id='sim_msg' class='mut'></span></div><div style='margin-top:8px'><button class='btn sec' data-a='testdel'>Remove test data (admin PIN)</button></div></div>";
+  return "<div class='box'><h3>Test data tools</h3><div class='mut'>Test officials use IDs BSG999000001 to BSG999000030. This removes them, their PINs, their programme mappings and any sample scans or marks flagged as test. Participants, real officials, programmes and bases are not touched.</div><div style='margin-top:8px'><button class='btn' data-a='testsim'>Create sample test activity</button> <span id='sim_msg' class='mut'></span></div><div style='margin-top:8px'><button class='btn sec' data-a='testdel'>Remove test data (admin PIN)</button> <button class='btn sec' data-a='resetall'>Reset ALL scans and marks (admin PIN)</button></div></div>";
 }
 function testDlg(){
   dlg("<h3 style='margin-top:0'>Remove test data</h3><div class='mut'>Enter the admin PIN to confirm. This cannot be undone.</div><label class='f'>Admin PIN</label><input id='td_pin' type='password' inputmode='numeric' maxlength='4'><div id='td_msg' class='mut' style='margin-top:8px'></div><div style='margin-top:12px'><button class='btn' data-a='testgo'>Remove</button> <button class='btn sec' data-a='close'>Cancel</button></div>");
@@ -521,6 +546,8 @@ document.addEventListener("click",function(e){
   else if(a==="insload")loadIns();
   else if(a==="testdel")testDlg();
   else if(a==="testgo")testGo();
+  else if(a==="resetall")resetDlg();
+  else if(a==="resetgo")resetGo();
   else if(a==="testsim")simRun();
   else if(a==="scan"){$("camwrap").innerHTML="<video id='cam' playsinline muted></video><div class='mut'>Hold the BSG ID card QR in front of the camera.</div>";scanQr($("cam"),function(id){$("camwrap").innerHTML="<span class='pill live'>Scanned "+esc(id)+"</span>";lookupId(id)})}
 });
