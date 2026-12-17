@@ -73,6 +73,7 @@ video{width:100%;border-radius:8px;background:#000}
     <button data-t="rank">Ranking</button>
     <button data-t="prog">Bases and Programmes</button>
     <button data-t="off">Officials</button>
+    <button data-t="part">Participants</button>
     <button data-t="assign">Assignments</button>
     <button data-t="ins">Insights</button>
     <button data-t="logs">Logs</button>
@@ -82,6 +83,7 @@ video{width:100%;border-radius:8px;background:#000}
     <section id="t-rank" hidden></section>
     <section id="t-prog" hidden></section>
     <section id="t-off" hidden></section>
+    <section id="t-part" hidden></section>
     <section id="t-assign" hidden></section>
     <section id="t-ins" hidden></section>
     <section id="t-logs" hidden></section>
@@ -202,8 +204,8 @@ async function refreshCounts(){S.counts.att=await cnt("attendance");S.counts.sca
 // ---------- Tabs ----------
 $("nav").onclick=function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;
   Array.prototype.forEach.call($("nav").children,function(x){x.classList.toggle("on",x===b)});
-  ["live","rank","prog","off","assign","ins","logs"].forEach(function(k){$("t-"+k).hidden=(k!==tab)});render()};
-function draw(){if(!me)return;({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,ins:drawIns,logs:drawLogs})[tab]()}
+  ["live","rank","prog","off","part","assign","ins","logs"].forEach(function(k){$("t-"+k).hidden=(k!==tab)});render()};
+function draw(){if(!me)return;({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,ins:drawIns,part:drawPart,logs:drawLogs})[tab]()}
 
 function table(head,rows){return "<table><thead><tr>"+head.map(function(h){return "<th>"+h+"</th>"}).join("")+"</tr></thead><tbody>"+(rows.length?rows.join(""):"<tr><td colspan='"+head.length+"' class='mut'>Nothing yet.</td></tr>")+"</tbody></table>"}
 
@@ -320,7 +322,7 @@ async function saveProg(id){
 // ---------- Officials ----------
 function drawOff(){
   var h="<div class='box'><div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>Officials ("+S.officials.length+")</h3><button class='btn' data-a='newo'>+ Add official (scan card)</button></div>";
-  h+=table(["Name","BSG ID","Role","District","Phone","Status",""],S.officials.map(function(o){
+  h+=offFilterBar()+table(["Name","BSG ID","Role","District","Phone","Status",""],offList().map(function(o){
     var adm=o.role==="main_admin";
     return "<tr><td><b>"+esc(o.name)+"</b></td><td>"+esc(o.bsgId)+"</td><td>"+esc(S.roles[o.role]||o.role)+"</td><td>"+esc(o.district)+"</td><td>"+esc(o.phone)+"</td><td>"+(o.active?"<span class='pill'>active</span>":"<span class='pill off'>inactive</span>")+"</td><td>"+(adm?"":"<button class='btn sec sm' data-a='edito' data-id='"+esc(o.bsgId)+"'>Edit</button> <button class='btn sec sm' data-a='pin' data-id='"+esc(o.bsgId)+"'>Reset PIN</button> <button class='btn sec sm' data-a='delo' data-id='"+esc(o.bsgId)+"'>Remove</button>")+"</td></tr>"}))+"</div>";
   h+=testBox();$("t-off").innerHTML=h;
@@ -518,6 +520,52 @@ async function delProg(id){
     audit("delete_programme",id+" "+p.name);toast("Deleted "+p.name);
   }catch(e){toast("Could not delete: "+(e.code||e.message))}
 }
+// ---------- Officials filter and Participants ----------
+var OFF={role:"",q:""};
+function offList(){var q=OFF.q.toLowerCase();return S.officials.filter(function(o){return (!OFF.role||o.role===OFF.role)&&(!q||(o.name||"").toLowerCase().indexOf(q)>=0||(o.bsgId||"").toLowerCase().indexOf(q)>=0)})}
+function offFilterBar(){
+  var counts={};S.officials.forEach(function(o){counts[o.role]=(counts[o.role]||0)+1});
+  var h="<div style='display:flex;flex-wrap:wrap;gap:6px;margin:10px 0'>";
+  h+="<button class='btn sm"+(OFF.role?" sec":"")+"' data-a='offrole' data-r=''>All ("+S.officials.length+")</button>";
+  Object.keys(S.roles).forEach(function(r){h+="<button class='btn sm"+(OFF.role===r?"":" sec")+"' data-a='offrole' data-r='"+esc(r)+"'>"+esc(S.roles[r])+" ("+(counts[r]||0)+")</button>"});
+  h+="</div><input id='offq' placeholder='Search name or BSG ID' value='"+esc(OFF.q)+"' style='max-width:320px;margin-bottom:8px'><div class='mut' style='margin-bottom:6px'>Showing "+offList().length+" of "+S.officials.length+"</div>";
+  return h;
+}
+var PT={loaded:false,loading:false,rows:[],sub:"district",d:"",t:"",q:""};
+async function loadPart(){
+  if(PT.loading)return;PT.loading=true;draw();
+  try{
+    var snap=await getDocs(collection(db,"participants"));
+    PT.rows=snap.docs.map(function(x){var d=x.data();return {id:x.id,name:d.name||x.id,district:d.district||"Unknown",type:d.registrationType||"",phone:d.phone||""}});
+    PT.loaded=true;
+  }catch(e){toast("Could not load participants: "+(e.code||e.message))}
+  PT.loading=false;draw();
+}
+function ptKind(t){t=t||"";if(t==="Scout")return "scout";if(t==="Guide")return "guide";if(/^Contingent Leader/.test(t))return "cl";return "other"}
+function drawPart(){
+  var h="<div class='box'><div style='display:flex;gap:6px;flex-wrap:wrap;align-items:center'><button class='btn sm"+(PT.sub==="district"?"":" sec")+"' data-a='ptsub' data-s='district'>District</button><button class='btn sm"+(PT.sub==="all"?"":" sec")+"' data-a='ptsub' data-s='all'>All participants</button>"+(PT.loaded?"<span class='mut'>"+PT.rows.length+" participants loaded</span> <button class='btn sec sm' data-a='ptload'>Refresh</button>":"")+"</div></div>";
+  if(!PT.loaded){
+    h+="<div class='box'>"+(PT.loading?"Loading participants...":"<button class='btn' data-a='ptload'>Load participants</button> <span class='mut'>Reads the registration list once (about 3,300 records).</span>")+"</div>";
+    $("t-part").innerHTML=h;return;
+  }
+  var m={},types={};
+  PT.rows.forEach(function(r){var x=m[r.district]||(m[r.district]={scout:0,guide:0,cl:0,other:0,n:0});x[ptKind(r.type)]++;x.n++;if(r.type)types[r.type]=1});
+  if(PT.sub==="district"){
+    var tot={scout:0,guide:0,cl:0,other:0,n:0};
+    var rows=Object.keys(m).sort().map(function(k){var x=m[k];["scout","guide","cl","other","n"].forEach(function(f){tot[f]+=x[f]});
+      return "<tr><td><button class='btn sec sm' data-a='ptdist' data-d='"+esc(k)+"'>"+esc(k)+"</button></td><td>"+x.scout+"</td><td>"+x.guide+"</td><td>"+x.cl+"</td><td>"+x.other+"</td><td><b>"+x.n+"</b></td></tr>"});
+    rows.push("<tr><td><b>Total</b></td><td><b>"+tot.scout+"</b></td><td><b>"+tot.guide+"</b></td><td><b>"+tot.cl+"</b></td><td><b>"+tot.other+"</b></td><td><b>"+tot.n+"</b></td></tr>");
+    h+="<div class='box'><h3>Participants by district</h3>"+table(["District","Scouts","Guides","Contingent Leaders","Others (staff, rovers, rangers)","Total"],rows)+"<div class='mut' style='margin-top:6px'>Click a district name to see its participants.</div></div>";
+  }else{
+    var list=PT.rows.filter(function(r){var q=PT.q.toLowerCase();return (!PT.d||r.district===PT.d)&&(!PT.t||r.type===PT.t)&&(!q||r.name.toLowerCase().indexOf(q)>=0||r.id.toLowerCase().indexOf(q)>=0)}).sort(function(a,b){return a.name<b.name?-1:1});
+    var fb="<div style='display:flex;gap:8px;flex-wrap:wrap;margin:6px 0'><select id='pt_d' style='max-width:220px'><option value=''>All districts</option>"+Object.keys(m).sort().map(function(k){return "<option value='"+esc(k)+"'"+(PT.d===k?" selected":"")+">"+esc(k)+"</option>"}).join("")+"</select><select id='pt_t' style='max-width:240px'><option value=''>All types</option>"+Object.keys(types).sort().map(function(k){return "<option value='"+esc(k)+"'"+(PT.t===k?" selected":"")+">"+esc(k)+"</option>"}).join("")+"</select><input id='pt_q' placeholder='Search name or BSG ID' value='"+esc(PT.q)+"' style='max-width:260px'></div>";
+    h+="<div class='box'><h3>Participants"+(PT.d?" - "+esc(PT.d):"")+"</h3>"+fb+"<div class='mut' style='margin-bottom:6px'>Showing "+Math.min(list.length,300)+" of "+list.length+(list.length>300?" (narrow the filters to see the rest)":"")+"</div>"+table(["Name","BSG ID","District","Type","Phone"],list.slice(0,300).map(function(r){return "<tr><td><b>"+esc(r.name)+"</b></td><td>"+esc(r.id)+"</td><td>"+esc(r.district)+"</td><td>"+esc(r.type)+"</td><td>"+esc(r.phone)+"</td></tr>"}))+"</div>";
+  }
+  $("t-part").innerHTML=h;
+}
+document.addEventListener("input",function(e){var id=e.target.id;if(id!=="offq"&&id!=="pt_q")return;var pos=e.target.selectionStart;if(id==="offq"){OFF.q=e.target.value;drawOff()}else{PT.q=e.target.value;drawPart()}var n=$(id);if(n){n.focus();n.setSelectionRange(pos,pos)}});
+document.addEventListener("change",function(e){if(e.target.id==="pt_d"){PT.d=e.target.value;drawPart()}else if(e.target.id==="pt_t"){PT.t=e.target.value;drawPart()}});
+
 // ---------- Test data tools ----------
 function testBox(){
   return "<div class='box'><h3>Test data tools</h3><div class='mut'>Test officials use IDs BSG999000001 to BSG999000030. This removes them, their PINs, their programme mappings and any sample scans or marks flagged as test. Participants, real officials, programmes and bases are not touched.</div><div style='margin-top:8px'><button class='btn' data-a='testsim'>Create sample test activity</button> <span id='sim_msg' class='mut'></span></div><div style='margin-top:8px'><button class='btn sec' data-a='testdel'>Remove test data (admin PIN)</button> <button class='btn sec' data-a='resetall'>Reset ALL scans and marks (admin PIN)</button></div></div>";
@@ -571,6 +619,10 @@ document.addEventListener("click",function(e){
   else if(a==="testgo")testGo();
   else if(a==="resetall")resetDlg();
   else if(a==="resetgo")resetGo();
+  else if(a==="offrole"){OFF.role=b.dataset.r;drawOff()}
+  else if(a==="ptload")loadPart();
+  else if(a==="ptsub"){PT.sub=b.dataset.s;drawPart()}
+  else if(a==="ptdist"){PT.sub="all";PT.d=b.dataset.d;PT.t="";PT.q="";drawPart()}
   else if(a==="delp")delProg(b.dataset.id);
   else if(a==="delo")delOff(b.dataset.id);
   else if(a==="testsim")simRun();
