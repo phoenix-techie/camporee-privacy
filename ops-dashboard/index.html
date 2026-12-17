@@ -446,9 +446,33 @@ function drawIns(){
   var s=$("ins_f");if(s)s.onchange=function(){INS.filter=s.value;render()};
 }
 
+async function simRun(){
+  var msg=$("sim_msg");msg.textContent="Running...";
+  var out=[];
+  try{
+    var ps=await getDocs(query(collection(db,"participants"),limit(40)));
+    var P=ps.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name||d.id,district:x.district||"",type:x.registrationType||""}});
+    if(P.length<10){msg.textContent="Not enough participants found.";return}
+    var t=new Date(),date=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
+    var now=Date.now(),adm=me.bsgId,admName=me.name;
+    async function run(label,fn){try{var b=writeBatch(db);var c=fn(b);await b.commit();out.push(label+": "+c)}catch(e){out.push(label+": FAILED "+(e.code||e.message))}}
+    var bases=[["test_a","TEST Base A",30],["test_b","TEST Base B",20],["test_c","TEST Base C",10]];
+    await run("bases",function(b){bases.forEach(function(x){b.set(doc(db,"programmes",x[0]),{type:"base",name:x[1],venue:"Test ground",date:date,endDate:date,start:"09:00",end:"17:00",description:"Sample base for testing",participation:"individual",active:true,criteria:[],test:true})});
+      b.set(doc(db,"programmes","test_judged"),{type:"judged",name:"TEST Solo Judging",venue:"Test stage",date:date,endDate:date,start:"10:00",end:"12:00",description:"Sample judged item for testing",participation:"individual",active:true,criteria:[{id:"c1",name:"Skill",max:10},{id:"c2",name:"Presentation",max:10}],test:true});return 4});
+    await run("assignments",function(b){var c=0;for(var k=0;k<8;k++){var lead="BSG9990000"+String(9+k).padStart(2,"0"),jud="BSG9990000"+String(1+k).padStart(2,"0");
+      bases.forEach(function(x){b.set(doc(db,"assignments",x[0]+"_"+lead),{programmeId:x[0],officialBsgId:lead,updatedAt:now,test:true});c++});
+      b.set(doc(db,"assignments","test_judged_"+jud),{programmeId:"test_judged",officialBsgId:jud,updatedAt:now,test:true});c++}return c});
+    await run("attendance",function(b){P.forEach(function(p){b.set(doc(db,"attendance",date+"_"+p.id),{bsgId:p.id,date:date,name:p.name,district:p.district,registrationType:p.type,markedBy:adm,markedByName:admName,scannedAt:now,deviceId:"web-test",test:true})});return P.length});
+    await run("base scans",function(b){var c=0;bases.forEach(function(x){P.slice(0,x[2]).forEach(function(p){b.set(doc(db,"scans",x[0]+"_"+date+"_"+p.id),{bsgId:p.id,programmeId:x[0],programmeName:x[1],date:date,name:p.name,district:p.district,scannedBy:adm,scannedByName:admName,scannedAt:now,repeat:false,deviceId:"web-test",uploadedAt:now,test:true});c++})});return c});
+    await run("meals",function(b){var c=0;P.slice(0,30).forEach(function(p){b.set(doc(db,"meals",date+"_Lunch_"+p.id),{bsgId:p.id,date:date,meal:"Lunch",name:p.name,district:p.district,scannedBy:adm,scannedByName:admName,scannedAt:now,deviceId:"web-test",test:true});c++});return c});
+    await run("scores",function(b){var c=0;P.slice(0,10).forEach(function(p,i){var a=10-(i%7),s=9-(i%5);b.set(doc(db,"scores","test_judged_"+p.id+"_"+adm),{programmeId:"test_judged",programmeName:"TEST Solo Judging",participation:"individual",subjectKey:p.id,members:[p.id],district:p.district,judgeBsgId:adm,judgeName:admName,criteria:{c1:a,c2:s},total:a+s,locked:true,updatedAt:now,test:true});c++});return c});
+    try{await audit("test_simulation",out.join("; "))}catch(e){}
+  }catch(e){out.push("ERROR "+(e.code||e.message))}
+  window.__simOut=out;var mm=$("sim_msg");if(mm)mm.innerHTML="<br>"+out.map(esc).join("<br>");toast("Sample test activity done");
+}
 // ---------- Test data tools ----------
 function testBox(){
-  return "<div class='box'><h3>Test data tools</h3><div class='mut'>Test officials use IDs BSG999000001 to BSG999000030. This removes them, their PINs, their programme mappings and any sample scans or marks flagged as test. Participants, real officials, programmes and bases are not touched.</div><div style='margin-top:8px'><button class='btn sec' data-a='testdel'>Remove test data (admin PIN)</button></div></div>";
+  return "<div class='box'><h3>Test data tools</h3><div class='mut'>Test officials use IDs BSG999000001 to BSG999000030. This removes them, their PINs, their programme mappings and any sample scans or marks flagged as test. Participants, real officials, programmes and bases are not touched.</div><div style='margin-top:8px'><button class='btn' data-a='testsim'>Create sample test activity</button> <span id='sim_msg' class='mut'></span></div><div style='margin-top:8px'><button class='btn sec' data-a='testdel'>Remove test data (admin PIN)</button></div></div>";
 }
 function testDlg(){
   dlg("<h3 style='margin-top:0'>Remove test data</h3><div class='mut'>Enter the admin PIN to confirm. This cannot be undone.</div><label class='f'>Admin PIN</label><input id='td_pin' type='password' inputmode='numeric' maxlength='4'><div id='td_msg' class='mut' style='margin-top:8px'></div><div style='margin-top:12px'><button class='btn' data-a='testgo'>Remove</button> <button class='btn sec' data-a='close'>Cancel</button></div>");
@@ -466,7 +490,7 @@ async function testGo(){
     for(const d of offs.docs){if(T.test(d.id)){try{await deleteDoc(doc(db,"credentials",d.id))}catch(e){}await deleteDoc(d.ref);n.off++}}
     var asg=await getDocs(collection(db,"assignments"));
     for(const d of asg.docs){if(T.test(d.data().officialBsgId||"")){await deleteDoc(d.ref);n.asg++}}
-    for(const c of ["scans","attendance","meals","scores"]){
+    for(const c of ["scans","attendance","meals","scores","programmes","assignments"]){
       var q=await getDocs(query(collection(db,c),where("test","==",true)));
       for(const d of q.docs){await deleteDoc(d.ref);n.flag++}
     }
@@ -497,6 +521,7 @@ document.addEventListener("click",function(e){
   else if(a==="insload")loadIns();
   else if(a==="testdel")testDlg();
   else if(a==="testgo")testGo();
+  else if(a==="testsim")simRun();
   else if(a==="scan"){$("camwrap").innerHTML="<video id='cam' playsinline muted></video><div class='mut'>Hold the BSG ID card QR in front of the camera.</div>";scanQr($("cam"),function(id){$("camwrap").innerHTML="<span class='pill live'>Scanned "+esc(id)+"</span>";lookupId(id)})}
 });
 document.addEventListener("change",function(e){var b=e.target.closest("[data-a='asg']");if(b)setAsg(asProg,b.dataset.o,b.checked)});
