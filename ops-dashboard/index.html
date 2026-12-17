@@ -74,6 +74,7 @@ video{width:100%;border-radius:8px;background:#000}
     <button data-t="prog">Bases and Programmes</button>
     <button data-t="off">Officials</button>
     <button data-t="assign">Assignments</button>
+    <button data-t="ins">Insights</button>
     <button data-t="logs">Logs</button>
   </nav>
   <main>
@@ -82,6 +83,7 @@ video{width:100%;border-radius:8px;background:#000}
     <section id="t-prog" hidden></section>
     <section id="t-off" hidden></section>
     <section id="t-assign" hidden></section>
+    <section id="t-ins" hidden></section>
     <section id="t-logs" hidden></section>
   </main>
 </div>
@@ -91,7 +93,7 @@ video{width:100%;border-radius:8px;background:#000}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,signInAnonymously,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,deleteDoc,collection,addDoc,onSnapshot,query,where,orderBy,limit,writeBatch,serverTimestamp,getCountFromServer} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,doc,getDoc,setDoc,deleteDoc,collection,addDoc,onSnapshot,query,where,orderBy,limit,writeBatch,serverTimestamp,getCountFromServer,getDocs} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const cfg={apiKey:"AIzaSyBXltOe5Kgq2wso6FZSRP5q5dF6ZoKFCkQ",authDomain:"state-camporee-2026.firebaseapp.com",projectId:"state-camporee-2026",storageBucket:"state-camporee-2026.firebasestorage.app",messagingSenderId:"506418473216",appId:"1:506418473216:web:162fd7bd8b62a76c802be5"};
 const app=initializeApp(cfg), auth=getAuth(app), db=getFirestore(app);
@@ -200,8 +202,8 @@ async function refreshCounts(){S.counts.att=await cnt("attendance");S.counts.sca
 // ---------- Tabs ----------
 $("nav").onclick=function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;
   Array.prototype.forEach.call($("nav").children,function(x){x.classList.toggle("on",x===b)});
-  ["live","rank","prog","off","assign","logs"].forEach(function(k){$("t-"+k).hidden=(k!==tab)});render()};
-function draw(){if(!me)return;({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,logs:drawLogs})[tab]()}
+  ["live","rank","prog","off","assign","ins","logs"].forEach(function(k){$("t-"+k).hidden=(k!==tab)});render()};
+function draw(){if(!me)return;({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,ins:drawIns,logs:drawLogs})[tab]()}
 
 function table(head,rows){return "<table><thead><tr>"+head.map(function(h){return "<th>"+h+"</th>"}).join("")+"</tr></thead><tbody>"+(rows.length?rows.join(""):"<tr><td colspan='"+head.length+"' class='mut'>Nothing yet.</td></tr>")+"</tbody></table>"}
 
@@ -396,6 +398,54 @@ async function setAsg(pid,oid,on){
   catch(e){toast("Could not update: "+e.code)}
 }
 
+
+// ---------- Insights ----------
+var INS={loaded:false,loading:false,n:0,at:0,byDB:{},uniq:{},cand:[],filter:"sg"};
+async function loadIns(){
+  if(INS.loading)return;INS.loading=true;render();
+  try{
+    var snap=await getDocs(collection(db,"scans"));
+    var recs=snap.docs.map(function(d){return d.data()});
+    INS.n=recs.length;
+    var seen={},byDB={},byP={};
+    recs.forEach(function(r){
+      var id=r.bsgId,pid=r.programmeId;if(!id||!pid)return;
+      var p=byP[id]||(byP[id]={id:id,name:r.name||id,district:r.district||"Unknown",bases:{},scans:0});
+      p.scans++;p.bases[pid]=1;
+      var k=id+"|"+pid;
+      if(!seen[k]){seen[k]=1;var d=r.district||"Unknown";var row=byDB[d]||(byDB[d]={});row[pid]=(row[pid]||0)+1}
+    });
+    var uniq={};
+    var list=Object.keys(byP).map(function(k){var p=byP[k];p.count=Object.keys(p.bases).length;uniq[p.district]=(uniq[p.district]||0)+1;return p}).sort(function(a,b){return b.count-a.count||b.scans-a.scans||a.name.localeCompare(b.name)});
+    var cand=list.slice(0,150);
+    await Promise.all(cand.map(function(p){return getDoc(doc(db,"participants",p.id)).then(function(s){p.type=s.exists()?(s.data().registrationType||""):""}).catch(function(){p.type=""})}));
+    INS.byDB=byDB;INS.uniq=uniq;INS.cand=cand;INS.at=Date.now();INS.loaded=true;
+  }catch(e){toast("Could not load insights: "+(e.code||e.message))}
+  INS.loading=false;render();
+}
+function drawIns(){
+  var bases=S.programmes.filter(function(p){return p.type==="base"});
+  var h="<div class='box'><div style='display:flex;gap:12px;align-items:center;flex-wrap:wrap'><button class='btn' data-a='insload'"+(INS.loading?" disabled":"")+">"+(INS.loading?"Loading...":(INS.loaded?"Refresh insights":"Load insights"))+"</button><span class='mut'>"+(INS.loaded?("Based on "+INS.n+" base scan records, loaded "+fmt(INS.at)+"."):"Reads all base scan records once. This uses Firestore reads, so refresh sparingly.")+"</span></div></div>";
+  if(!INS.loaded){$("t-ins").innerHTML=h;return}
+  var ds=Object.keys(INS.byDB).map(function(d){var t=0;Object.keys(INS.byDB[d]).forEach(function(k){t+=INS.byDB[d][k]});return {d:d,t:t,u:INS.uniq[d]||0}}).sort(function(a,b){return b.t-a.t});
+  var max=1;ds.forEach(function(x){bases.forEach(function(b){max=Math.max(max,INS.byDB[x.d][b.id]||0)})});
+  var colTot={};bases.forEach(function(b){colTot[b.id]=0;ds.forEach(function(x){colTot[b.id]+=INS.byDB[x.d][b.id]||0})});
+  h+="<div class='box'><h3>District participation by adventure base (unique participants)</h3>";
+  if(!bases.length)h+="<div class='mut'>No bases defined yet.</div>";
+  else h+="<div style='overflow:auto'><table><thead><tr><th>District</th><th>Participants who visited a base</th>"+bases.map(function(b){return "<th>"+esc(b.name)+"</th>"}).join("")+"</tr></thead><tbody>"+
+    (ds.length?ds.map(function(x){return "<tr><td><b>"+esc(x.d)+"</b></td><td>"+x.u+"</td>"+bases.map(function(b){var v=INS.byDB[x.d][b.id]||0;return "<td style='background:rgba(46,125,50,"+(v?(0.1+0.55*v/max).toFixed(2):0)+")'>"+(v||"-")+"</td>"}).join("")+"</tr>"}).join(""):"<tr><td colspan='"+(bases.length+2)+"' class='mut'>No base scans yet.</td></tr>")+
+    "<tr><td><b>Total</b></td><td><b>"+ds.reduce(function(a,x){return a+x.u},0)+"</b></td>"+bases.map(function(b){return "<td><b>"+colTot[b.id]+"</b></td>"}).join("")+"</tr></tbody></table></div>";
+  h+="</div>";
+  var f=INS.filter,isSG=function(t){return /^(scout|guide)$/i.test((t||"").trim())};
+  var top=INS.cand.filter(function(p){return f==="all"||isSG(p.type)}).slice(0,10);
+  var nm={};bases.forEach(function(b){nm[b.id]=b.name});
+  h+="<div class='box'><div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px'><h3 style='margin:0'>Top 10 by adventure bases completed</h3><select id='ins_f' style='width:auto'><option value='sg'"+(f==="sg"?" selected":"")+">Scouts and Guides</option><option value='all'"+(f==="all"?" selected":"")+">All participants</option></select></div>"+
+    table(["#","Name","BSG ID","District","Type","Bases completed","Total scans","Bases"],top.map(function(p,i){return "<tr><td>"+(i+1)+"</td><td><b>"+esc(p.name)+"</b></td><td>"+esc(p.id)+"</td><td>"+esc(p.district)+"</td><td>"+esc(p.type)+"</td><td><b>"+p.count+"</b> of "+bases.length+"</td><td>"+p.scans+"</td><td>"+Object.keys(p.bases).map(function(k){return esc(nm[k]||k)}).join(", ")+"</td></tr>"}))+
+    "<div class='mut' style='margin-top:6px'>A base counts as completed once per participant, however many times it was scanned.</div></div>";
+  $("t-ins").innerHTML=h;
+  var s=$("ins_f");if(s)s.onchange=function(){INS.filter=s.value;render()};
+}
+
 // ---------- Logs ----------
 function drawLogs(){
   $("t-logs").innerHTML="<div class='box'><h3>Activity log (latest 200)</h3>"+table(["Time","Action","By","Details"],S.audit.map(function(a){
@@ -415,6 +465,7 @@ document.addEventListener("click",function(e){
   else if(a==="saveo")saveOff(b.dataset.new==="1");
   else if(a==="pin")resetPin(b.dataset.id);
   else if(a==="close")closeDlg();
+  else if(a==="insload")loadIns();
   else if(a==="scan"){$("camwrap").innerHTML="<video id='cam' playsinline muted></video><div class='mut'>Hold the BSG ID card QR in front of the camera.</div>";scanQr($("cam"),function(id){$("camwrap").innerHTML="<span class='pill live'>Scanned "+esc(id)+"</span>";lookupId(id)})}
 });
 document.addEventListener("change",function(e){var b=e.target.closest("[data-a='asg']");if(b)setAsg(asProg,b.dataset.o,b.checked)});
