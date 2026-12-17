@@ -322,7 +322,7 @@ function drawOff(){
   var h="<div class='box'><div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>Officials ("+S.officials.length+")</h3><button class='btn' data-a='newo'>+ Add official (scan card)</button></div>";
   h+=table(["Name","BSG ID","Role","District","Phone","Status",""],S.officials.map(function(o){
     var adm=o.role==="main_admin";
-    return "<tr><td><b>"+esc(o.name)+"</b></td><td>"+esc(o.bsgId)+"</td><td>"+esc(S.roles[o.role]||o.role)+"</td><td>"+esc(o.district)+"</td><td>"+esc(o.phone)+"</td><td>"+(o.active?"<span class='pill'>active</span>":"<span class='pill off'>inactive</span>")+"</td><td>"+(adm?"":"<button class='btn sec sm' data-a='edito' data-id='"+esc(o.bsgId)+"'>Edit</button> <button class='btn sec sm' data-a='pin' data-id='"+esc(o.bsgId)+"'>Reset PIN</button>")+"</td></tr>"}))+"</div>";
+    return "<tr><td><b>"+esc(o.name)+"</b></td><td>"+esc(o.bsgId)+"</td><td>"+esc(S.roles[o.role]||o.role)+"</td><td>"+esc(o.district)+"</td><td>"+esc(o.phone)+"</td><td>"+(o.active?"<span class='pill'>active</span>":"<span class='pill off'>inactive</span>")+"</td><td>"+(adm?"":"<button class='btn sec sm' data-a='edito' data-id='"+esc(o.bsgId)+"'>Edit</button> <button class='btn sec sm' data-a='pin' data-id='"+esc(o.bsgId)+"'>Reset PIN</button> <button class='btn sec sm' data-a='delo' data-id='"+esc(o.bsgId)+"'>Remove</button>")+"</td></tr>"}))+"</div>";
   h+=testBox();$("t-off").innerHTML=h;
 }
 function roleOpts(sel){return Object.keys(S.roles).filter(function(r){return r!=="main_admin"}).map(function(r){return "<option value='"+esc(r)+"'"+(r===sel?" selected":"")+">"+esc(S.roles[r])+"</option>"}).join("")}
@@ -495,6 +495,18 @@ async function resetGo(){
   }catch(e){msg.textContent="Failed: "+(e.message||e)}
 }
 
+async function delOff(id){
+  var o=S.officials.find(function(x){return x.bsgId===id});
+  if(!o||o.role==="main_admin")return;
+  if(!confirm("Remove "+o.name+" ("+id+") from the officials? Their PIN and programme mappings are deleted too. Scans and marks they already recorded are kept."))return;
+  try{
+    var asg=await getDocs(query(collection(db,"assignments"),where("officialBsgId","==",id)));
+    for(const d of asg.docs){await deleteDoc(d.ref)}
+    try{await deleteDoc(doc(db,"credentials",id))}catch(e){}
+    await deleteDoc(doc(db,"officials",id));
+    audit("remove_official",id+" "+o.role+" "+o.name);toast("Removed "+o.name);
+  }catch(e){toast("Could not remove: "+(e.code||e.message))}
+}
 // ---------- Test data tools ----------
 function testBox(){
   return "<div class='box'><h3>Test data tools</h3><div class='mut'>Test officials use IDs BSG999000001 to BSG999000030. This removes them, their PINs, their programme mappings and any sample scans or marks flagged as test. Participants, real officials, programmes and bases are not touched.</div><div style='margin-top:8px'><button class='btn' data-a='testsim'>Create sample test activity</button> <span id='sim_msg' class='mut'></span></div><div style='margin-top:8px'><button class='btn sec' data-a='testdel'>Remove test data (admin PIN)</button> <button class='btn sec' data-a='resetall'>Reset ALL scans and marks (admin PIN)</button></div></div>";
@@ -548,6 +560,7 @@ document.addEventListener("click",function(e){
   else if(a==="testgo")testGo();
   else if(a==="resetall")resetDlg();
   else if(a==="resetgo")resetGo();
+  else if(a==="delo")delOff(b.dataset.id);
   else if(a==="testsim")simRun();
   else if(a==="scan"){$("camwrap").innerHTML="<video id='cam' playsinline muted></video><div class='mut'>Hold the BSG ID card QR in front of the camera.</div>";scanQr($("cam"),function(id){$("camwrap").innerHTML="<span class='pill live'>Scanned "+esc(id)+"</span>";lookupId(id)})}
 });
