@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Camporee 2026 - Admin Console</title>
+<style>
+:root{--g:#1b5e20;--g2:#2e7d32;--bg:#f3f5f1;--line:#d9dfd4;--mut:#5f6b5f}
+*{box-sizing:border-box}
+body{margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:#1c241c;font-size:15px}
+header{background:var(--g);color:#fff;padding:10px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1;min-width:220px}
+header small{opacity:.85}
+header label{display:flex;align-items:center;gap:6px;font-size:14px}
+nav{display:flex;gap:4px;background:#fff;border-bottom:1px solid var(--line);padding:0 12px;flex-wrap:wrap}
+nav button{background:none;border:0;padding:12px 14px;font-size:15px;cursor:pointer;border-bottom:3px solid transparent;color:#333}
+nav button.on{border-color:var(--g2);color:var(--g);font-weight:600}
+main{padding:16px 18px;max-width:1300px;margin:0 auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
+.card .n{font-size:30px;font-weight:700;color:var(--g)}
+.card .l{color:var(--mut);font-size:13px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
+.box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.box h3{margin:0 0 10px;font-size:16px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #eef1ea;font-size:14px;vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:13px}
+.btn{background:var(--g2);color:#fff;border:0;border-radius:7px;padding:8px 14px;font-size:14px;cursor:pointer}
+.btn.sec{background:#fff;color:var(--g);border:1px solid var(--g2)}
+.btn.sm{padding:4px 9px;font-size:13px}
+.btn.red{background:#b71c1c}
+input,select,textarea{font:inherit;padding:7px 9px;border:1px solid #bcc6b8;border-radius:7px;width:100%;background:#fff}
+label.f{display:block;margin:8px 0 2px;font-size:13px;color:var(--mut)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}
+.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;background:#e8f0e4;color:var(--g)}
+.pill.off{background:#fde8e8;color:#b71c1c}.pill.live{background:#e1f5e1}
+.podium{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px}
+.pod{border-radius:10px;padding:14px;border:1px solid rgba(0,0,0,.08)}
+.pod .p{font-size:24px;font-weight:800}.pod .nm{font-weight:600;margin-top:4px}.pod .ds{font-size:13px;color:#444}
+.g1{background:#ffe082}.g2{background:#e0e0e0}.g3{background:#ffccbc}
+dialog{border:0;border-radius:12px;padding:18px;width:min(640px,94vw);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+#login{max-width:380px;margin:12vh auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:24px}
+#login h2{margin:0 0 4px;color:var(--g)}
+.err{color:#b71c1c;font-size:14px;min-height:20px;margin-top:8px}
+.mut{color:var(--mut)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:8px;display:none;z-index:50}
+video{width:100%;border-radius:8px;background:#000}
+.crit{display:flex;gap:8px;margin-bottom:6px}.crit input:first-child{flex:3}.crit input:nth-child(2){flex:1}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <h2>Camporee 2026</h2>
+  <div class="mut" style="margin-bottom:14px">Keralam State Bharat Scouts and Guides - Admin Console</div>
+  <label class="f">Admin BSG ID</label>
+  <input id="lid" placeholder="BSG000000000" autocomplete="off" maxlength="12">
+  <label class="f">Admin PIN</label>
+  <input id="lpin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+  <div style="margin-top:14px"><button class="btn" id="lgo" style="width:100%">Sign in</button></div>
+  <div class="err" id="lerr"></div>
+</div>
+<div id="app" hidden>
+  <header>
+    <h1>Camporee 2026 - Admin Console <small id="who"></small></h1>
+    <label><input type="checkbox" id="showMarks" style="width:auto"> Show marks</label>
+    <button class="btn sec sm" id="out">Sign out</button>
+  </header>
+  <nav id="nav">
+    <button data-t="live" class="on">Live</button>
+    <button data-t="rank">Ranking</button>
+    <button data-t="prog">Bases and Programmes</button>
+    <button data-t="off">Officials</button>
+    <button data-t="assign">Assignments</button>
+    <button data-t="logs">Logs</button>
+  </nav>
+  <main>
+    <section id="t-live"></section>
+    <section id="t-rank" hidden></section>
+    <section id="t-prog" hidden></section>
+    <section id="t-off" hidden></section>
+    <section id="t-assign" hidden></section>
+    <section id="t-logs" hidden></section>
+  </main>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,signInAnonymously,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,deleteDoc,collection,addDoc,onSnapshot,query,where,orderBy,limit,writeBatch,serverTimestamp,getCountFromServer} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const cfg={apiKey:"AIzaSyBXltOe5Kgq2wso6FZSRP5q5dF6ZoKFCkQ",authDomain:"state-camporee-2026.firebaseapp.com",projectId:"state-camporee-2026",storageBucket:"state-camporee-2026.firebasestorage.app",messagingSenderId:"506418473216",appId:"1:506418473216:web:162fd7bd8b62a76c802be5"};
+const app=initializeApp(cfg), auth=getAuth(app), db=getFirestore(app);
+const $=function(id){return document.getElementById(id)};
+const esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+const pad=function(n){return String(n).padStart(2,"0")};
+function today(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function ms(t){if(!t)return 0;if(typeof t==="number")return t;if(t.toMillis)return t.toMillis();return 0}
+function fmt(t){var m=ms(t);return m?new Date(m).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"}):""}
+async function sha(s){var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")}
+const BSG=/^BSG\d{9}$/;
+function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display="none"},3500)}
+
+var me=null, unsubs=[], tab="live", timer=null;
+var S={programmes:[],officials:[],scores:[],devices:[],stats:[],roles:{},assign:[],audit:[],att:[],scan:[],meal:[],counts:{}};
+var nameCache={};
+var showMarks=localStorage.getItem("showMarks")==="1";
+$("showMarks").checked=showMarks;
+$("showMarks").onchange=function(){showMarks=$("showMarks").checked;localStorage.setItem("showMarks",showMarks?"1":"0");render()};
+
+function nameOf(id){
+  if(!id)return "";
+  var o=S.officials.find(function(x){return x.bsgId===id});if(o)return o.name;
+  if(nameCache[id])return nameCache[id].name;
+  nameCache[id]={name:id};
+  getDoc(doc(db,"participants",id)).then(function(s){nameCache[id]={name:s.exists()?(s.data().name||id):id};render()}).catch(function(){});
+  return id;
+}
+var rq=false;
+function render(){if(rq)return;rq=true;requestAnimationFrame(function(){rq=false;draw()})}
+function listen(q,fn){unsubs.push(onSnapshot(q,function(s){fn(s);render()},function(e){console.error(e);toast("Read error: "+e.code)}))}
+function dat(s){return s.docs.map(function(d){return Object.assign({id:d.id},d.data())})}
+async function audit(action,details){try{await addDoc(collection(db,"audit"),{action:action,actor:me.bsgId,target:"",details:details||"",at:serverTimestamp(),source:"web"})}catch(e){}}
+
+// ---------- Login ----------
+function lockLeft(){var f=JSON.parse(localStorage.getItem("fails")||"{}");if(f.until&&f.until>Date.now())return Math.ceil((f.until-Date.now())/60000);return 0}
+function fail(){var f=JSON.parse(localStorage.getItem("fails")||"{}");f.n=(f.n||0)+1;if(f.n>=5){f.until=Date.now()+300000;f.n=0}localStorage.setItem("fails",JSON.stringify(f))}
+async function login(){
+  var id=$("lid").value.trim().toUpperCase(),pin=$("lpin").value.trim(),err=$("lerr");err.textContent="";
+  if(lockLeft()){err.textContent="Too many wrong PINs. Try again in "+lockLeft()+" min.";return}
+  if(!BSG.test(id)||!/^\d{4}$/.test(pin)){err.textContent="Enter the BSG ID and the 4-digit PIN.";return}
+  $("lgo").disabled=true;
+  try{
+    if(!auth.currentUser)await signInAnonymously(auth);
+    var uid=auth.currentUser.uid, hash=await sha("camporee2026|"+id+"|"+pin);
+    var off=await getDoc(doc(db,"officials",id));
+    if(!off.exists()||off.data().role!=="main_admin"||off.data().active!==true){err.textContent="This card is not authorised for the Admin Console.";$("lgo").disabled=false;return}
+    var ref=doc(db,"sessions",uid);
+    try{await deleteDoc(ref)}catch(e){}
+    try{
+      await setDoc(ref,{bsgId:id,role:"main_admin",pinHash:hash,deviceId:"web-"+uid.slice(0,8),createdAt:serverTimestamp()});
+    }catch(e){
+      if(e.code==="permission-denied"){fail();err.textContent="Wrong PIN.";$("lgo").disabled=false;$("lpin").value="";return}
+      throw e;
+    }
+    localStorage.removeItem("fails");$("lpin").value="";
+    me={bsgId:id,name:off.data().name||"Main Admin"};
+    enter();
+  }catch(e){err.textContent="Sign-in failed: "+(e.message||e);}
+  $("lgo").disabled=false;
+}
+$("lgo").onclick=login;
+$("lpin").onkeydown=function(e){if(e.key==="Enter")login()};
+$("out").onclick=async function(){try{await deleteDoc(doc(db,"sessions",auth.currentUser.uid))}catch(e){}try{await signOut(auth)}catch(e){}location.reload()};
+
+onAuthStateChanged(auth,async function(u){
+  if(me)return;
+  if(u){
+    try{
+      var s=await getDoc(doc(db,"sessions",u.uid));
+      if(s.exists()&&s.data().role==="main_admin"){
+        var o=await getDoc(doc(db,"officials",s.data().bsgId));
+        if(o.exists()&&o.data().active===true&&o.data().role==="main_admin"){me={bsgId:s.data().bsgId,name:o.data().name||"Main Admin"};enter();return}
+      }
+    }catch(e){}
+  }
+  $("login").hidden=false;
+});
+
+function enter(){
+  $("login").hidden=true;$("app").hidden=false;$("who").textContent=" - "+me.name+" ("+me.bsgId+")";
+  audit("web_sign_in","admin console");
+  startAll();
+}
+
+// ---------- Data ----------
+function startAll(){
+  var t=today();
+  listen(collection(db,"programmes"),function(s){S.programmes=dat(s).sort(function(a,b){return (a.date||"").localeCompare(b.date||"")||(a.start||"").localeCompare(b.start||"")})});
+  listen(collection(db,"officials"),function(s){S.officials=dat(s).sort(function(a,b){return (a.name||"").localeCompare(b.name||"")})});
+  listen(collection(db,"roles"),function(s){S.roles={};s.docs.forEach(function(d){S.roles[d.id]=d.data().displayName||d.id})});
+  listen(collection(db,"assignments"),function(s){S.assign=dat(s)});
+  listen(collection(db,"scores"),function(s){S.scores=dat(s)});
+  listen(collection(db,"devices"),function(s){S.devices=dat(s).sort(function(a,b){return ms(b.lastSeen)-ms(a.lastSeen)})});
+  listen(collection(db,"stats"),function(s){S.stats=dat(s)});
+  listen(query(collection(db,"audit"),orderBy("at","desc"),limit(200)),function(s){S.audit=dat(s)});
+  listen(query(collection(db,"attendance"),orderBy("scannedAt","desc"),limit(20)),function(s){S.att=dat(s)});
+  listen(query(collection(db,"scans"),orderBy("scannedAt","desc"),limit(20)),function(s){S.scan=dat(s)});
+  listen(query(collection(db,"meals"),orderBy("scannedAt","desc"),limit(20)),function(s){S.meal=dat(s)});
+  getCountFromServer(collection(db,"participants")).then(function(c){S.counts.reg=c.data().count;render()}).catch(function(){});
+  refreshCounts();timer=setInterval(function(){refreshCounts();render()},20000);
+}
+async function cnt(name){try{var c=await getCountFromServer(query(collection(db,name),where("date","==",today())));return c.data().count}catch(e){return null}}
+async function refreshCounts(){S.counts.att=await cnt("attendance");S.counts.scan=await cnt("scans");S.counts.meal=await cnt("meals");render()}
+
+// ---------- Tabs ----------
+$("nav").onclick=function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;
+  Array.prototype.forEach.call($("nav").children,function(x){x.classList.toggle("on",x===b)});
+  ["live","rank","prog","off","assign","logs"].forEach(function(k){$("t-"+k).hidden=(k!==tab)});render()};
+function draw(){if(!me)return;({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,logs:drawLogs})[tab]()}
+
+function table(head,rows){return "<table><thead><tr>"+head.map(function(h){return "<th>"+h+"</th>"}).join("")+"</tr></thead><tbody>"+(rows.length?rows.join(""):"<tr><td colspan='"+head.length+"' class='mut'>Nothing yet.</td></tr>")+"</tbody></table>"}
+
+// ---------- Live ----------
+function feed(){
+  var items=[];
+  S.att.forEach(function(r){items.push({t:ms(r.scannedAt),x:esc(r.name)+" ("+esc(r.district)+") - <b>attendance</b>, by "+esc(r.markedByName)})});
+  S.scan.forEach(function(r){items.push({t:ms(r.scannedAt),x:esc(r.name)+" ("+esc(r.district)+") - <b>base: "+esc(r.programmeName)+"</b>, by "+esc(r.scannedByName)})});
+  S.meal.forEach(function(r){items.push({t:ms(r.scannedAt),x:esc(r.name)+" ("+esc(r.district)+") - <b>meal: "+esc(r.meal)+"</b>, by "+esc(r.markedByName)})});
+  S.scores.slice().sort(function(a,b){return ms(b.updatedAt)-ms(a.updatedAt)}).slice(0,20).forEach(function(r){
+    var who=(r.members||[]).map(nameOf).join(" & ");
+    items.push({t:ms(r.updatedAt),x:"<b>"+esc(r.judgeName)+"</b> judged "+esc(who)+" in "+esc(r.programmeName)+(showMarks?" - "+esc(r.total)+" marks":"")+(r.locked?" (submitted)":" (draft)")});
+  });
+  items.sort(function(a,b){return b.t-a.t});
+  return items.slice(0,40).map(function(i){return "<tr><td style='white-space:nowrap'>"+fmt(i.t)+"</td><td>"+i.x+"</td></tr>"});
+}
+function drawLive(){
+  var t=today(), now=Date.now();
+  var attStat=S.stats.find(function(s){return s.id==="att_"+t}), dist=attStat&&attStat.districts?Object.keys(attStat.districts).map(function(k){return [k,attStat.districts[k]]}).sort(function(a,b){return b[1]-a[1]}):[];
+  var meals=S.stats.filter(function(s){return s.kind==="meal"&&s.date===t});
+  var online=S.devices.filter(function(d){return now-ms(d.lastSeen)<600000});
+  var c=S.counts;
+  var h="<div class='cards'>"+
+   card(c.reg,"Registered participants")+card(c.att,"Present today")+card(c.scan,"Base scans today")+card(c.meal,"Meal scans today")+card(online.length,"Devices active (10 min)")+"</div>";
+  h+="<div class='grid2'><div class='box'><h3>Attendance today by district</h3>"+table(["District","Present"],dist.map(function(d){return "<tr><td>"+esc(d[0])+"</td><td>"+esc(d[1])+"</td></tr>"}))+"</div>";
+  h+="<div class='box'><h3>Meals today</h3>"+table(["Meal","Scanned"],meals.map(function(m){return "<tr><td>"+esc(m.meal)+"</td><td>"+esc(m.total)+"</td></tr>"}))+"</div></div>";
+  h+="<div class='box'><h3>Officials working now</h3>"+table(["Name","Role","Last seen","Pending sync","App"],S.devices.map(function(d){
+    var live=now-ms(d.lastSeen)<600000;
+    return "<tr><td>"+esc(d.name)+" <span class='mut'>"+esc(d.bsgId)+"</span></td><td>"+esc(S.roles[d.role]||d.role)+"</td><td>"+(live?"<span class='pill live'>active</span> ":"")+fmt(d.lastSeen)+"</td><td>"+((d.firestorePending||d.drivePending)?"<span class='pill off'>pending</span>":"synced")+"</td><td>"+esc(d.appVersion)+"</td></tr>"}))+"</div>";
+  h+="<div class='box'><h3>Live activity</h3>"+table(["Time","Event"],feed())+"</div>";
+  $("t-live").innerHTML=h;
+}
+function card(n,l){return "<div class='card'><div class='n'>"+(n==null?"-":esc(n))+"</div><div class='l'>"+l+"</div></div>"}
+
+// ---------- Ranking ----------
+var rankProg=null;
+function drawRank(){
+  var judged=S.programmes.filter(function(p){return p.type!=="base"});
+  if(!rankProg||!judged.some(function(p){return p.id===rankProg}))rankProg=judged.length?judged[0].id:null;
+  var h="<div class='box'><div class='row'><div><label class='f'>Programme</label><select id='rp'>"+judged.map(function(p){return "<option value='"+esc(p.id)+"'"+(p.id===rankProg?" selected":"")+">"+esc(p.name)+" ("+esc(p.date)+")</option>"}).join("")+"</select></div><div class='mut' style='align-self:end'>Ranking = average of all judges' totals. Marks are hidden unless 'Show marks' is ticked.</div></div></div>";
+  if(!rankProg){$("t-rank").innerHTML=h+"<div class='box mut'>No judged programmes yet.</div>";bindRank();return}
+  var prog=S.programmes.find(function(p){return p.id===rankProg});
+  var groups={};
+  S.scores.filter(function(s){return s.programmeId===rankProg}).forEach(function(s){(groups[s.subjectKey]=groups[s.subjectKey]||[]).push(s)});
+  var list=Object.keys(groups).map(function(k){
+    var g=groups[k],tot=g.map(function(x){return Number(x.total)||0});
+    var avg=tot.reduce(function(a,b){return a+b},0)/tot.length;
+    return {key:k,members:g[0].members||[],district:g[0].district||"",judges:g,avg:avg};
+  }).sort(function(a,b){return b.avg-a.avg});
+  var rank=0,prev=null;
+  list.forEach(function(r,i){if(prev===null||r.avg!==prev){rank=i+1;prev=r.avg}r.rank=rank});
+  var lbl=function(r){return r.members.length?r.members.map(nameOf).join(" & "):r.key};
+  var maxJ=list.reduce(function(m,r){return Math.max(m,r.judges.length)},0);
+  h+="<div class='podium'>"+list.filter(function(r){return r.rank<=3}).slice(0,6).map(function(r){
+    return "<div class='pod g"+r.rank+"'><div class='p'>"+["","1st","2nd","3rd"][r.rank]+"</div><div class='nm'>"+esc(lbl(r))+"</div><div class='ds'>"+esc(r.district||"Unknown district")+"</div>"+(showMarks?"<div style='margin-top:6px;font-weight:700'>"+(Math.round(r.avg*10)/10)+" avg</div>":"")+"</div>"}).join("")+"</div>";
+  h+="<div class='box'><h3>Full ranking"+(maxJ?" (up to "+maxJ+" judge(s))":"")+"</h3>"+table(["#","Name","District","Judges scored"].concat(showMarks?["Average","Judge marks"]:[]),list.map(function(r){
+    return "<tr><td>"+r.rank+"</td><td>"+esc(lbl(r))+"</td><td>"+esc(r.district)+"</td><td>"+r.judges.length+"</td>"+(showMarks?"<td><b>"+(Math.round(r.avg*10)/10)+"</b></td><td>"+r.judges.map(function(j){return esc(j.judgeName)+": "+esc(j.total)+(j.locked?"":" (draft)")}).join("<br>")+"</td>":"")+"</tr>"}))+"</div>";
+  $("t-rank").innerHTML=h;bindRank();
+}
+function bindRank(){var s=$("rp");if(s)s.onchange=function(){rankProg=s.value;render()}}
+
+// ---------- Dialog helpers ----------
+function dlg(html){$("dlg").innerHTML=html;if(!$("dlg").open)$("dlg").showModal()}
+function closeDlg(){stopCam();if($("dlg").open)$("dlg").close()}
+$("dlg").addEventListener("close",stopCam);
+var camStream=null,camRun=false;
+function stopCam(){camRun=false;if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}}
+async function scanQr(video,onHit){
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});}catch(e){toast("Camera not available: "+e.message);return}
+  video.srcObject=camStream;await video.play();camRun=true;
+  var cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
+  (function loop(){
+    if(!camRun)return;
+    if(video.videoWidth){cv.width=video.videoWidth;cv.height=video.videoHeight;cx.drawImage(video,0,0);
+      var img=cx.getImageData(0,0,cv.width,cv.height),r=window.jsQR&&jsQR(img.data,cv.width,cv.height);
+      if(r&&r.data){var id=r.data.trim().toUpperCase();if(BSG.test(id)){stopCam();onHit(id);return}}}
+    setTimeout(loop,150);
+  })();
+}
+
+// ---------- Programmes / bases ----------
+function drawProg(){
+  var h="<div class='box'><div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>Bases and programmes</h3><button class='btn' data-a='newp'>+ Add base or programme</button></div>";
+  h+=table(["Type","Name","Venue","Dates","Time","Participation","Judges mapped","Status",""],S.programmes.map(function(p){
+    var n=S.assign.filter(function(a){return a.programmeId===p.id}).length;
+    return "<tr><td>"+(p.type==="base"?"Base":"Judged")+"</td><td><b>"+esc(p.name)+"</b></td><td>"+esc(p.venue)+"</td><td>"+esc(p.date)+(p.endDate&&p.endDate!==p.date?" to "+esc(p.endDate):"")+"</td><td>"+esc(p.start)+" - "+esc(p.end)+"</td><td>"+(p.type==="base"?"-":esc(p.participation))+"</td><td>"+n+"</td><td>"+(p.active===false?"<span class='pill off'>inactive</span>":"<span class='pill'>active</span>")+"</td><td><button class='btn sec sm' data-a='editp' data-id='"+esc(p.id)+"'>Edit</button></td></tr>"}))+"</div>";
+  $("t-prog").innerHTML=h;
+}
+function critRow(c){return "<div class='crit'><input placeholder='Criterion name' value='"+esc(c.name||"")+"' data-cid='"+esc(c.id||"")+"'><input type='number' min='1' max='10' value='"+esc(c.max||10)+"'><button class='btn sec sm' data-a='delcrit'>x</button></div>"}
+function progForm(p){
+  p=p||{type:"judged",participation:"individual",active:true,date:today(),endDate:"",start:"09:00",end:"17:00",criteria:[{name:"",max:10}]};
+  dlg("<h3 style='margin-top:0'>"+(p.id?"Edit":"Add")+" base or programme</h3>"+
+   "<div class='row'><div><label class='f'>Type</label><select id='pf_type'><option value='base'"+(p.type==="base"?" selected":"")+">Adventure base</option><option value='judged'"+(p.type!=="base"?" selected":"")+">Judged programme</option></select></div><div><label class='f'>Active</label><select id='pf_active'><option value='1'"+(p.active!==false?" selected":"")+">Active</option><option value='0'"+(p.active===false?" selected":"")+">Inactive</option></select></div></div>"+
+   "<label class='f'>Name</label><input id='pf_name' value='"+esc(p.name||"")+"'>"+
+   "<label class='f'>Venue</label><input id='pf_venue' value='"+esc(p.venue||"")+"'>"+
+   "<div class='row'><div><label class='f'>Start date</label><input type='date' id='pf_date' value='"+esc(p.date||"")+"'></div><div><label class='f'>End date (blank = same day)</label><input type='date' id='pf_end' value='"+esc(p.endDate&&p.endDate!==p.date?p.endDate:"")+"'></div></div>"+
+   "<div class='row'><div><label class='f'>Opens (daily)</label><input type='time' id='pf_start' value='"+esc(p.start||"")+"'></div><div><label class='f'>Closes (daily)</label><input type='time' id='pf_close' value='"+esc(p.end||"")+"'></div></div>"+
+   "<label class='f'>Description</label><textarea id='pf_desc' rows='2'>"+esc(p.description||"")+"</textarea>"+
+   "<div id='pf_j'><label class='f'>Participation</label><select id='pf_part'>"+["individual","pair","group"].map(function(x){return "<option"+(p.participation===x?" selected":"")+">"+x+"</option>"}).join("")+"</select>"+
+   "<label class='f'>Judging criteria (max 10 marks each)</label><div id='pf_crit'>"+(p.criteria||[]).map(critRow).join("")+"</div><button class='btn sec sm' data-a='addcrit'>+ Criterion</button></div>"+
+   "<div style='margin-top:16px;display:flex;gap:8px;justify-content:flex-end'><button class='btn sec' data-a='close'>Cancel</button><button class='btn' data-a='savep' data-id='"+esc(p.id||"")+"'>Save</button></div>");
+  var tg=function(){$("pf_j").hidden=$("pf_type").value==="base"};$("pf_type").onchange=tg;tg();
+}
+async function saveProg(id){
+  var type=$("pf_type").value,name=$("pf_name").value.trim(),date=$("pf_date").value;
+  if(!name||!date){toast("Name and start date are required");return}
+  var crit=[];if(type!=="base"){Array.prototype.forEach.call($("pf_crit").children,function(r,i){var n=r.children[0].value.trim(),m=Math.max(1,Math.min(10,parseInt(r.children[1].value,10)||10));if(n)crit.push({id:r.children[0].dataset.cid||("c"+Date.now()+i),name:n,max:m})});
+    if(!crit.length){toast("Add at least one criterion");return}}
+  var pid=id||doc(collection(db,"programmes")).id;
+  var data={type:type,name:name,venue:$("pf_venue").value.trim(),date:date,endDate:$("pf_end").value||date,start:$("pf_start").value,end:$("pf_close").value,description:$("pf_desc").value.trim(),participation:type==="base"?"individual":$("pf_part").value,active:$("pf_active").value==="1",criteria:crit,updatedAt:serverTimestamp()};
+  try{await setDoc(doc(db,"programmes",pid),data);audit("save_programme",pid+" "+name);closeDlg();toast("Saved")}catch(e){toast("Could not save: "+e.code)}
+}
+
+// ---------- Officials ----------
+function drawOff(){
+  var h="<div class='box'><div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>Officials ("+S.officials.length+")</h3><button class='btn' data-a='newo'>+ Add official (scan card)</button></div>";
+  h+=table(["Name","BSG ID","Role","District","Phone","Status",""],S.officials.map(function(o){
+    var adm=o.role==="main_admin";
+    return "<tr><td><b>"+esc(o.name)+"</b></td><td>"+esc(o.bsgId)+"</td><td>"+esc(S.roles[o.role]||o.role)+"</td><td>"+esc(o.district)+"</td><td>"+esc(o.phone)+"</td><td>"+(o.active?"<span class='pill'>active</span>":"<span class='pill off'>inactive</span>")+"</td><td>"+(adm?"":"<button class='btn sec sm' data-a='edito' data-id='"+esc(o.bsgId)+"'>Edit</button> <button class='btn sec sm' data-a='pin' data-id='"+esc(o.bsgId)+"'>Reset PIN</button>")+"</td></tr>"}))+"</div>";
+  $("t-off").innerHTML=h;
+}
+function roleOpts(sel){return Object.keys(S.roles).filter(function(r){return r!=="main_admin"}).map(function(r){return "<option value='"+esc(r)+"'"+(r===sel?" selected":"")+">"+esc(S.roles[r])+"</option>"}).join("")}
+function offForm(o,isNew){
+  o=o||{role:"",active:true};
+  dlg("<h3 style='margin-top:0'>"+(isNew?"Add official":"Edit official")+"</h3>"+
+   (isNew?"<div id='camwrap'><button class='btn' data-a='scan'>Scan BSG ID card with camera</button> <span class='mut'>or type the ID below</span></div>":"")+
+   "<label class='f'>BSG ID</label><input id='of_id' value='"+esc(o.bsgId||"")+"' "+(isNew?"":"readonly")+" maxlength='12'>"+
+   "<div id='of_note' class='mut' style='font-size:13px'></div>"+
+   "<label class='f'>Name</label><input id='of_name' value='"+esc(o.name||"")+"'>"+
+   "<div class='row'><div><label class='f'>District</label><input id='of_dist' value='"+esc(o.district||"")+"'></div><div><label class='f'>Phone</label><input id='of_phone' value='"+esc(o.phone||"")+"'></div></div>"+
+   "<div class='row'><div><label class='f'>Role</label><select id='of_role'><option value=''>Select role</option>"+roleOpts(o.role)+"</select></div><div><label class='f'>Status</label><select id='of_act'><option value='1'"+(o.active!==false?" selected":"")+">Active</option><option value='0'"+(o.active===false?" selected":"")+">Inactive</option></select></div></div>"+
+   (isNew?"<div class='mut' style='margin-top:8px'>The starting PIN is 0000. The official must change it at the first sign-in.</div>":"")+
+   "<input type='hidden' id='of_type' value='"+esc(o.registrationType||"")+"'>"+
+   "<div style='margin-top:16px;display:flex;gap:8px;justify-content:flex-end'><button class='btn sec' data-a='close'>Cancel</button><button class='btn' data-a='saveo' data-new='"+(isNew?1:0)+"'>Save</button></div>");
+}
+async function lookupId(id){
+  $("of_note").textContent="Looking up "+id+"...";
+  try{
+    var ex=await getDoc(doc(db,"officials",id));
+    if(ex.exists()){$("of_note").textContent="Already an official: "+ex.data().name+". Use Edit instead.";return}
+    var p=await getDoc(doc(db,"participants",id));
+    if(p.exists()){var d=p.data();$("of_id").value=id;$("of_name").value=d.name||"";$("of_dist").value=d.district||"";$("of_phone").value=d.phone||"";$("of_type").value=d.registrationType||"";$("of_note").textContent="Details filled from the registration list. Choose a role and save."}
+    else{$("of_id").value=id;$("of_note").textContent="Not found in the registration list. Type the details."}
+  }catch(e){$("of_note").textContent="Lookup failed: "+e.code}
+}
+async function saveOff(isNew){
+  var id=$("of_id").value.trim().toUpperCase(),name=$("of_name").value.trim(),role=$("of_role").value;
+  if(!BSG.test(id)){toast("BSG ID must be BSG + 9 digits");return}
+  if(!name||!role){toast("Name and role are required");return}
+  var now=serverTimestamp(),base={bsgId:id,name:name,district:$("of_dist").value.trim(),registrationType:$("of_type").value,phone:$("of_phone").value.trim(),role:role,active:$("of_act").value==="1",updatedAt:now};
+  try{
+    if(isNew){
+      var ex=await getDoc(doc(db,"officials",id));if(ex.exists()){toast("This BSG ID is already an official");return}
+      var b=writeBatch(db);
+      b.set(doc(db,"officials",id),Object.assign({photoFileId:"",mustChangePin:true,createdAt:now,createdBy:me.bsgId},base));
+      b.set(doc(db,"credentials",id),{pinHash:await sha("camporee2026|"+id+"|0000"),updatedAt:now,updatedBy:me.bsgId});
+      await b.commit();
+    }else{
+      var cur=S.officials.find(function(x){return x.bsgId===id})||{};
+      await setDoc(doc(db,"officials",id),Object.assign({photoFileId:cur.photoFileId||""},base),{merge:true});
+    }
+    audit(isNew?"add_official":"edit_official",id+" "+role+" active="+base.active);closeDlg();toast("Saved")
+  }catch(e){toast("Could not save: "+e.code)}
+}
+async function resetPin(id){
+  var o=S.officials.find(function(x){return x.bsgId===id});
+  if(!confirm("Reset the PIN for "+(o?o.name:id)+" to 0000?"))return;
+  try{
+    var now=serverTimestamp(),b=writeBatch(db);
+    b.set(doc(db,"credentials",id),{pinHash:await sha("camporee2026|"+id+"|0000"),updatedAt:now,updatedBy:me.bsgId});
+    b.update(doc(db,"officials",id),{mustChangePin:true,updatedAt:now});
+    await b.commit();audit("reset_pin",id);toast("PIN reset to 0000")
+  }catch(e){toast("Could not reset: "+e.code)}
+}
+
+// ---------- Assignments ----------
+var asProg=null;
+function drawAssign(){
+  var judged=S.programmes.filter(function(p){return p.type!=="base"}),all=S.programmes;
+  if(!asProg||!all.some(function(p){return p.id===asProg}))asProg=all.length?all[0].id:null;
+  var h="<div class='box'><label class='f'>Base or programme</label><select id='ap'>"+all.map(function(p){return "<option value='"+esc(p.id)+"'"+(p.id===asProg?" selected":"")+">"+(p.type==="base"?"[Base] ":"[Judged] ")+esc(p.name)+"</option>"}).join("")+"</select></div>";
+  if(asProg){
+    var on={};S.assign.filter(function(a){return a.programmeId===asProg}).forEach(function(a){on[a.officialBsgId]=true});
+    h+="<div class='box'><h3>Officials mapped to this item</h3>"+table(["Mapped","Name","BSG ID","Role","District"],S.officials.filter(function(o){return o.role!=="main_admin"&&o.active}).map(function(o){
+      return "<tr><td><input type='checkbox' style='width:auto' data-a='asg' data-o='"+esc(o.bsgId)+"'"+(on[o.bsgId]?" checked":"")+"></td><td>"+esc(o.name)+"</td><td>"+esc(o.bsgId)+"</td><td>"+esc(S.roles[o.role]||o.role)+"</td><td>"+esc(o.district)+"</td></tr>"}))+"</div>";
+  }
+  $("t-assign").innerHTML=h;var s=$("ap");if(s)s.onchange=function(){asProg=s.value;render()};
+}
+async function setAsg(pid,oid,on){
+  var id=pid+"_"+oid;
+  try{if(on)await setDoc(doc(db,"assignments",id),{programmeId:pid,officialBsgId:oid,updatedAt:serverTimestamp()});else await deleteDoc(doc(db,"assignments",id));audit(on?"assign":"unassign",id)}
+  catch(e){toast("Could not update: "+e.code)}
+}
+
+// ---------- Logs ----------
+function drawLogs(){
+  $("t-logs").innerHTML="<div class='box'><h3>Activity log (latest 200)</h3>"+table(["Time","Action","By","Details"],S.audit.map(function(a){
+    return "<tr><td style='white-space:nowrap'>"+fmt(a.at)+"</td><td>"+esc(a.action)+"</td><td>"+esc(nameOf(a.actor))+" <span class='mut'>"+esc(a.actor)+"</span></td><td>"+esc(a.details)+"</td></tr>"}))+"</div>";
+}
+
+// ---------- Click handling ----------
+document.addEventListener("click",function(e){
+  var b=e.target.closest("[data-a]");if(!b)return;var a=b.dataset.a;
+  if(a==="newp")progForm();
+  else if(a==="editp")progForm(S.programmes.find(function(p){return p.id===b.dataset.id}));
+  else if(a==="addcrit")$("pf_crit").insertAdjacentHTML("beforeend",critRow({max:10}));
+  else if(a==="delcrit")b.parentNode.remove();
+  else if(a==="savep")saveProg(b.dataset.id);
+  else if(a==="newo")offForm(null,true);
+  else if(a==="edito")offForm(S.officials.find(function(o){return o.bsgId===b.dataset.id}),false);
+  else if(a==="saveo")saveOff(b.dataset.new==="1");
+  else if(a==="pin")resetPin(b.dataset.id);
+  else if(a==="close")closeDlg();
+  else if(a==="scan"){$("camwrap").innerHTML="<video id='cam' playsinline muted></video><div class='mut'>Hold the BSG ID card QR in front of the camera.</div>";scanQr($("cam"),function(id){$("camwrap").innerHTML="<span class='pill live'>Scanned "+esc(id)+"</span>";lookupId(id)})}
+});
+document.addEventListener("change",function(e){var b=e.target.closest("[data-a='asg']");if(b)setAsg(asProg,b.dataset.o,b.checked)});
+document.addEventListener("input",function(e){if(e.target.id==="of_id"){var v=e.target.value.trim().toUpperCase();if(BSG.test(v)&&!e.target.readOnly)lookupId(v)}});
+</script>
+</body>
+</html>
