@@ -532,7 +532,7 @@ function offFilterBar(){
   h+="</div><input id='offq' placeholder='Search name or BSG ID' value='"+esc(OFF.q)+"' style='max-width:320px;margin-bottom:8px'><div class='mut' style='margin-bottom:6px'>Showing "+offList().length+" of "+S.officials.length+"</div>";
   return h;
 }
-var PT={loaded:false,loading:false,rows:[],sub:"district",d:"",t:"",q:""};
+var PT={loaded:false,loading:false,rows:[],sub:"reg",d:"",t:"",q:""};
 async function loadPart(){
   if(PT.loading)return;PT.loading=true;draw();
   try{
@@ -544,14 +544,25 @@ async function loadPart(){
 }
 function ptKind(t){t=t||"";if(t==="Scout")return "scout";if(t==="Guide")return "guide";if(/^Contingent Leader/.test(t))return "cl";return "other"}
 function drawPart(){
-  var h="<div class='box'><div style='display:flex;gap:6px;flex-wrap:wrap;align-items:center'><button class='btn sm"+(PT.sub==="district"?"":" sec")+"' data-a='ptsub' data-s='district'>District</button><button class='btn sm"+(PT.sub==="all"?"":" sec")+"' data-a='ptsub' data-s='all'>All participants</button>"+(PT.loaded?"<span class='mut'>"+PT.rows.length+" participants loaded</span> <button class='btn sec sm' data-a='ptload'>Refresh</button>":"")+"</div></div>";
+  var h="<div class='box'><div style='display:flex;gap:6px;flex-wrap:wrap;align-items:center'><button class='btn sm"+(PT.sub==="reg"?"":" sec")+"' data-a='ptsub' data-s='reg'>Registration insights</button><button class='btn sm"+(PT.sub==="district"?"":" sec")+"' data-a='ptsub' data-s='district'>District</button><button class='btn sm"+(PT.sub==="all"?"":" sec")+"' data-a='ptsub' data-s='all'>All participants</button>"+(PT.loaded?"<span class='mut'>"+PT.rows.length+" participants loaded</span> <button class='btn sec sm' data-a='ptload'>Refresh</button>":"")+"</div></div>";
   if(!PT.loaded){
     h+="<div class='box'>"+(PT.loading?"Loading participants...":"<button class='btn' data-a='ptload'>Load participants</button> <span class='mut'>Reads the registration list once (about 3,300 records).</span>")+"</div>";
     $("t-part").innerHTML=h;return;
   }
   var m={},types={};
   PT.rows.forEach(function(r){var x=m[r.district]||(m[r.district]={scout:0,guide:0,cl:0,other:0,n:0});x[ptKind(r.type)]++;x.n++;if(r.type)types[r.type]=1});
-  if(PT.sub==="district"){
+  if(PT.sub==="reg"){
+    var tcount={};PT.rows.forEach(function(r){var k=r.type||"(none)";tcount[k]=(tcount[k]||0)+1});
+    var tkeys=Object.keys(tcount).sort(function(a,b){return tcount[b]-tcount[a]});
+    var dm={};PT.rows.forEach(function(r){var x=dm[r.district]||(dm[r.district]={n:0,t:{}});x.n++;var k=r.type||"(none)";x.t[k]=(x.t[k]||0)+1});
+    var dk=Object.keys(dm).sort(function(a,b){return dm[b].n-dm[a].n});
+    var mx=0;dk.forEach(function(d){tkeys.forEach(function(k){mx=Math.max(mx,dm[d].t[k]||0)})});
+    var cell=function(v){var a=mx?Math.min(1,v/mx):0;return "<td style='text-align:center;background:rgba(46,125,50,"+(v?(0.08+a*0.5).toFixed(2):0)+")'>"+(v||"")+"</td>"};
+    var rows2=dk.map(function(d){return "<tr><td><b>"+esc(d)+"</b></td>"+tkeys.map(function(k){return cell(dm[d].t[k]||0)}).join("")+"<td><b>"+dm[d].n+"</b></td></tr>"});
+    rows2.push("<tr><td><b>Total</b></td>"+tkeys.map(function(k){return "<td style='text-align:center'><b>"+tcount[k]+"</b></td>"}).join("")+"<td><b>"+PT.rows.length+"</b></td></tr>");
+    h+="<div class='box'><h3>Registrations by role</h3>"+table(["Role","Registrations","Share"],tkeys.map(function(k){return "<tr><td><b>"+esc(k)+"</b></td><td>"+tcount[k]+"</td><td>"+(Math.round(tcount[k]*1000/PT.rows.length)/10)+"%</td></tr>"}))+"</div>";
+    h+="<div class='box'><h3>Registrations by district and role</h3><div style='overflow-x:auto'>"+table(["District"].concat(tkeys).concat(["Total"]),rows2)+"</div><div class='mut' style='margin-top:6px'>Districts are sorted by total registrations. A blank cell means none.</div></div>";
+  }else if(PT.sub==="district"){
     var tot={scout:0,guide:0,cl:0,other:0,n:0};
     var rows=Object.keys(m).sort().map(function(k){var x=m[k];["scout","guide","cl","other","n"].forEach(function(f){tot[f]+=x[f]});
       return "<tr><td><button class='btn sec sm' data-a='ptdist' data-d='"+esc(k)+"'>"+esc(k)+"</button></td><td>"+x.scout+"</td><td>"+x.guide+"</td><td>"+x.cl+"</td><td>"+x.other+"</td><td><b>"+x.n+"</b></td></tr>"});
