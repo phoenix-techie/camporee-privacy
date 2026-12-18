@@ -248,6 +248,7 @@ function drawRank(){
   var h="<div class='box'><div class='row'><div><label class='f'>Programme</label><select id='rp'>"+judged.map(function(p){return "<option value='"+esc(p.id)+"'"+(p.id===rankProg?" selected":"")+">"+esc(p.name)+" ("+esc(p.date)+")</option>"}).join("")+"</select></div><div class='mut' style='align-self:end'>Ranking = average of all judges' totals. Marks are hidden unless 'Show marks' is ticked.</div></div></div>";
   if(!rankProg){$("t-rank").innerHTML=h+"<div class='box mut'>No judged programmes yet.</div>";bindRank();return}
   var prog=S.programmes.find(function(p){return p.id===rankProg});
+  var nC=Math.max(1,((prog&&prog.criteria)||[]).length);
   var groups={};
   S.scores.filter(function(s){return s.programmeId===rankProg}).forEach(function(s){(groups[s.subjectKey]=groups[s.subjectKey]||[]).push(s)});
   var list=Object.keys(groups).map(function(k){
@@ -260,9 +261,9 @@ function drawRank(){
   var lbl=function(r){return r.members.length?r.members.map(nameOf).join(" & "):r.key};
   var maxJ=list.reduce(function(m,r){return Math.max(m,r.judges.length)},0);
   h+="<div class='podium'>"+list.filter(function(r){return r.rank<=3}).slice(0,6).map(function(r){
-    return "<div class='pod g"+r.rank+"'><div class='p'>"+["","1st","2nd","3rd"][r.rank]+"</div><div class='nm'>"+esc(lbl(r))+"</div><div class='ds'>"+esc(r.district||"Unknown district")+"</div>"+(showMarks?"<div style='margin-top:6px;font-weight:700'>"+(Math.round(r.avg*10)/10)+" avg</div>":"")+"</div>"}).join("")+"</div>";
+    return "<div class='pod g"+r.rank+"'><div class='p'>"+["","1st","2nd","3rd"][r.rank]+"</div><div class='nm'>"+esc(lbl(r))+"</div><div class='ds'>"+esc(r.district||"Unknown district")+"</div>"+(showMarks?"<div style='margin-top:6px;font-weight:700'>"+(Math.round(r.avg*10)/10)+" avg ("+gl(r.avg/nC)+")</div>":"")+"</div>"}).join("")+"</div>";
   h+="<div class='box'><h3>Full ranking"+(maxJ?" (up to "+maxJ+" judge(s))":"")+"</h3>"+table(["#","Name","District","Judges scored"].concat(showMarks?["Average","Judge marks"]:[]),list.map(function(r){
-    return "<tr><td>"+r.rank+"</td><td>"+esc(lbl(r))+"</td><td>"+esc(r.district)+"</td><td>"+r.judges.length+"</td>"+(showMarks?"<td><b>"+(Math.round(r.avg*10)/10)+"</b></td><td>"+r.judges.map(function(j){return esc(j.judgeName)+": "+esc(j.total)+(j.locked?"":" (draft)")}).join("<br>")+"</td>":"")+"</tr>"}))+"</div>";
+    return "<tr><td>"+r.rank+"</td><td>"+esc(lbl(r))+"</td><td>"+esc(r.district)+"</td><td>"+r.judges.length+"</td>"+(showMarks?"<td><b>"+(Math.round(r.avg*10)/10)+" ("+gl(r.avg/nC)+")</b></td><td>"+r.judges.map(function(j){return esc(j.judgeName)+": "+esc(j.total)+(j.locked?"":" (draft)")}).join("<br>")+"</td>":"")+"</tr>"}))+"</div>";
   $("t-rank").innerHTML=h;bindRank();
 }
 function bindRank(){var s=$("rp");if(s)s.onchange=function(){rankProg=s.value;render()}}
@@ -291,10 +292,10 @@ function drawProg(){
   var h="<div class='box'><div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>Bases and programmes</h3><button class='btn' data-a='newp'>+ Add base or programme</button></div>";
   h+=table(["Type","Name","Venue","Dates","Time","Participation","Judges mapped","Status",""],S.programmes.map(function(p){
     var n=S.assign.filter(function(a){return a.programmeId===p.id}).length;
-    return "<tr><td>"+(p.type==="base"?"Base":"Judged")+"</td><td><b>"+esc(p.name)+"</b></td><td>"+esc(p.venue)+"</td><td>"+esc(p.date)+(p.endDate&&p.endDate!==p.date?" to "+esc(p.endDate):"")+"</td><td>"+esc(p.start)+" - "+esc(p.end)+"</td><td>"+(p.type==="base"?"-":esc(p.participation))+"</td><td>"+n+"</td><td>"+(p.active===false?"<span class='pill off'>inactive</span>":"<span class='pill'>active</span>")+"</td><td><button class='btn sec sm' data-a='editp' data-id='"+esc(p.id)+"'>Edit</button> <button class='btn sec sm' data-a='delp' data-id='"+esc(p.id)+"'>Delete</button></td></tr>"}))+"</div>";
+    return "<tr><td>"+(p.type==="base"?"Base":"Judged")+"</td><td><b>"+esc(p.name)+"</b></td><td>"+esc(p.venue)+"</td><td>"+esc(p.date)+(p.endDate&&p.endDate!==p.date?" to "+esc(p.endDate):"")+"</td><td>"+esc(p.start)+" - "+esc(p.end)+"</td><td>"+(p.type==="base"?"-":"District team")+"</td><td>"+n+"</td><td>"+(p.active===false?"<span class='pill off'>inactive</span>":"<span class='pill'>active</span>")+"</td><td><button class='btn sec sm' data-a='editp' data-id='"+esc(p.id)+"'>Edit</button> <button class='btn sec sm' data-a='delp' data-id='"+esc(p.id)+"'>Delete</button></td></tr>"}))+"</div>";
   $("t-prog").innerHTML=h;
 }
-function critRow(c){return "<div class='crit'><input placeholder='Criterion name' value='"+esc(c.name||"")+"' data-cid='"+esc(c.id||"")+"'><input type='number' min='1' max='10' value='"+esc(c.max||10)+"'><button class='btn sec sm' data-a='delcrit'>x</button></div>"}
+function critRow(c){return "<div class='crit'><input placeholder='Criterion name' value='"+esc(c.name||"")+"' data-cid='"+esc(c.id||"")+"'><input type='hidden' value='5'><button class='btn sec sm' data-a='delcrit'>x</button></div>"}
 function progForm(p){
   p=p||{type:"judged",participation:"individual",active:true,date:today(),endDate:"",start:"09:00",end:"17:00",criteria:[{name:"",max:10}]};
   dlg("<h3 style='margin-top:0'>"+(p.id?"Edit":"Add")+" base or programme</h3>"+
@@ -304,18 +305,18 @@ function progForm(p){
    "<div class='row'><div><label class='f'>Start date</label><input type='date' id='pf_date' value='"+esc(p.date||"")+"'></div><div><label class='f'>End date (blank = same day)</label><input type='date' id='pf_end' value='"+esc(p.endDate&&p.endDate!==p.date?p.endDate:"")+"'></div></div>"+
    "<div class='row'><div><label class='f'>Opens (daily)</label><input type='time' id='pf_start' value='"+esc(p.start||"")+"'></div><div><label class='f'>Closes (daily)</label><input type='time' id='pf_close' value='"+esc(p.end||"")+"'></div></div>"+
    "<label class='f'>Description</label><textarea id='pf_desc' rows='2'>"+esc(p.description||"")+"</textarea>"+
-   "<div id='pf_j'><label class='f'>Participation</label><select id='pf_part'>"+["individual","pair","group"].map(function(x){return "<option"+(p.participation===x?" selected":"")+">"+x+"</option>"}).join("")+"</select>"+
-   "<label class='f'>Judging criteria (max 10 marks each)</label><div id='pf_crit'>"+(p.criteria||[]).map(critRow).join("")+"</div><button class='btn sec sm' data-a='addcrit'>+ Criterion</button></div>"+
+   "<div id='pf_j'><div class='mut' style='margin:8px 0'>Judged per district team. Each criterion is graded A to E and the average of all judges is taken.</div>"+
+   "<label class='f'>Judging criteria (graded A to E)</label><div id='pf_crit'>"+(p.criteria||[]).map(critRow).join("")+"</div><button class='btn sec sm' data-a='addcrit'>+ Criterion</button></div>"+
    "<div style='margin-top:16px;display:flex;gap:8px;justify-content:flex-end'><button class='btn sec' data-a='close'>Cancel</button><button class='btn' data-a='savep' data-id='"+esc(p.id||"")+"'>Save</button></div>");
   var tg=function(){$("pf_j").hidden=$("pf_type").value==="base"};$("pf_type").onchange=tg;tg();
 }
 async function saveProg(id){
   var type=$("pf_type").value,name=$("pf_name").value.trim(),date=$("pf_date").value;
   if(!name||!date){toast("Name and start date are required");return}
-  var crit=[];if(type!=="base"){Array.prototype.forEach.call($("pf_crit").children,function(r,i){var n=r.children[0].value.trim(),m=Math.max(1,Math.min(10,parseInt(r.children[1].value,10)||10));if(n)crit.push({id:r.children[0].dataset.cid||("c"+Date.now()+i),name:n,max:m})});
+  var crit=[];if(type!=="base"){Array.prototype.forEach.call($("pf_crit").children,function(r,i){var n=r.children[0].value.trim(),m=5;if(n)crit.push({id:r.children[0].dataset.cid||("c"+Date.now()+i),name:n,max:m})});
     if(!crit.length){toast("Add at least one criterion");return}}
   var pid=id||doc(collection(db,"programmes")).id;
-  var data={type:type,name:name,venue:$("pf_venue").value.trim(),date:date,endDate:$("pf_end").value||date,start:$("pf_start").value,end:$("pf_close").value,description:$("pf_desc").value.trim(),participation:type==="base"?"individual":$("pf_part").value,active:$("pf_active").value==="1",criteria:crit,updatedAt:serverTimestamp()};
+  var data={type:type,name:name,venue:$("pf_venue").value.trim(),date:date,endDate:$("pf_end").value||date,start:$("pf_start").value,end:$("pf_close").value,description:$("pf_desc").value.trim(),participation:type==="base"?"individual":"group",active:$("pf_active").value==="1",criteria:crit,updatedAt:serverTimestamp()};
   try{await setDoc(doc(db,"programmes",pid),data);audit("save_programme",pid+" "+name);closeDlg();toast("Saved")}catch(e){toast("Could not save: "+e.code)}
 }
 
@@ -565,6 +566,8 @@ function drawPart(){
 }
 document.addEventListener("input",function(e){var id=e.target.id;if(id!=="offq"&&id!=="pt_q")return;var pos=e.target.selectionStart;if(id==="offq"){OFF.q=e.target.value;drawOff()}else{PT.q=e.target.value;drawPart()}var n=$(id);if(n){n.focus();n.setSelectionRange(pos,pos)}});
 document.addEventListener("change",function(e){if(e.target.id==="pt_d"){PT.d=e.target.value;drawPart()}else if(e.target.id==="pt_t"){PT.t=e.target.value;drawPart()}});
+
+function gl(a){return a>=4.5?"A":a>=3.5?"B":a>=2.5?"C":a>=1.5?"D":a>0?"E":"-"}
 
 // ---------- Test data tools ----------
 function testBox(){
