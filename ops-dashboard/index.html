@@ -189,6 +189,7 @@ function startAll(){
   listen(collection(db,"roles"),function(s){S.roles={};s.docs.forEach(function(d){S.roles[d.id]=d.data().displayName||d.id})});
   listen(collection(db,"assignments"),function(s){S.assign=dat(s)});
   listen(collection(db,"scores"),function(s){S.scores=dat(s)});
+  listen(collection(db,"published"),function(s){S.pub={};dat(s).forEach(function(x){S.pub[x.id]=x})});
   listen(collection(db,"devices"),function(s){S.devices=dat(s).sort(function(a,b){return ms(b.lastSeen)-ms(a.lastSeen)})});
   listen(collection(db,"stats"),function(s){S.stats=dat(s)});
   listen(query(collection(db,"audit"),orderBy("at","desc"),limit(200)),function(s){S.audit=dat(s)});
@@ -260,6 +261,9 @@ function drawRank(){
   list.forEach(function(r,i){if(prev===null||r.avg!==prev){rank=i+1;prev=r.avg}r.rank=rank});
   var lbl=function(r){return r.members.length?r.members.map(nameOf).join(" & "):r.key};
   var maxJ=list.reduce(function(m,r){return Math.max(m,r.judges.length)},0);
+  RK={list:list,nC:nC,lbl:lbl,prog:prog};
+  var pb=(S.pub||{})[rankProg],drafts=S.scores.filter(function(s){return s.programmeId===rankProg&&!s.locked}).length;
+  h+="<div class='box'><h3>Publish result</h3>"+(pb?"<span class='pill live'>Published</span> "+fmt(pb.publishedAt)+" <button class='btn sm' data-a='pubgo' data-id='"+esc(rankProg)+"'>Re-publish (update)</button> <button class='btn sm sec' data-a='pubundo' data-id='"+esc(rankProg)+"'>Unpublish</button>":"<span class='pill off'>Not published</span> <button class='btn sm' data-a='pubgo' data-id='"+esc(rankProg)+"'>Publish result</button>")+"<div class='mut' style='margin-top:6px'>Only the Main Admin can publish. Published results show rank, name, district and grade only (no marks) to all officials in the app."+(drafts?" <b>"+drafts+" score sheet(s) are still drafts (not locked).</b>":"")+"</div></div>";
   h+="<div class='podium'>"+list.filter(function(r){return r.rank<=3}).slice(0,6).map(function(r){
     return "<div class='pod g"+r.rank+"'><div class='p'>"+["","1st","2nd","3rd"][r.rank]+"</div><div class='nm'>"+esc(lbl(r))+"</div><div class='ds'>"+esc(r.district||"Unknown district")+"</div>"+(showMarks?"<div style='margin-top:6px;font-weight:700'>"+(Math.round(r.avg*10)/10)+" avg ("+gl(r.avg/nC)+")</div>":"")+"</div>"}).join("")+"</div>";
   h+="<div class='box'><h3>Full ranking"+(maxJ?" (up to "+maxJ+" judge(s))":"")+"</h3>"+table(["#","Name","District","Judges scored"].concat(showMarks?["Average","Judge marks"]:[]),list.map(function(r){
@@ -521,6 +525,22 @@ async function delProg(id){
     audit("delete_programme",id+" "+p.name);toast("Deleted "+p.name);
   }catch(e){toast("Could not delete: "+(e.code||e.message))}
 }
+var RK=null;
+async function pubGo(id){
+  if(!RK||!RK.prog||RK.prog.id!==id){toast("Open the programme in Ranking first");return}
+  if(!RK.list.length){toast("No scores to publish yet");return}
+  if(!confirm("Publish the result of \""+RK.prog.name+"\"? Rank, name, district and grade become visible to all officials in the app. Marks stay private."))return;
+  var res=RK.list.map(function(r){return {rank:r.rank,name:RK.lbl(r),district:r.district||"",grade:gl(r.avg/RK.nC)}});
+  try{
+    await setDoc(doc(db,"published",id),{programmeId:id,programmeName:RK.prog.name,date:RK.prog.date||"",publishedAt:serverTimestamp(),publishedBy:me.bsgId,results:res});
+    audit("publish_result",id+" "+RK.prog.name);toast("Published: "+RK.prog.name);
+  }catch(e){toast("Could not publish: "+(e.code||e.message))}
+}
+async function pubUndo(id){
+  var p=S.programmes.find(function(x){return x.id===id});
+  if(!confirm("Unpublish the result of \""+(p?p.name:id)+"\"? Officials will no longer see it."))return;
+  try{await deleteDoc(doc(db,"published",id));audit("unpublish_result",id);toast("Unpublished")}catch(e){toast("Could not unpublish: "+(e.code||e.message))}
+}
 // ---------- Officials filter and Participants ----------
 var OFF={role:"",q:""};
 function offList(){var q=OFF.q.toLowerCase();return S.officials.filter(function(o){return (!OFF.role||o.role===OFF.role)&&(!q||(o.name||"").toLowerCase().indexOf(q)>=0||(o.bsgId||"").toLowerCase().indexOf(q)>=0)})}
@@ -628,6 +648,8 @@ document.addEventListener("click",function(e){
   else if(a==="saveo")saveOff(b.dataset.new==="1");
   else if(a==="pin")resetPin(b.dataset.id);
   else if(a==="close")closeDlg();
+  else if(a==="pubgo")pubGo(b.dataset.id);
+  else if(a==="pubundo")pubUndo(b.dataset.id);
   else if(a==="insload")loadIns();
   else if(a==="testdel")testDlg();
   else if(a==="testgo")testGo();
