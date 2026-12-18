@@ -296,14 +296,14 @@ function drawProg(){
   var h="<div class='box'><div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>Bases and programmes</h3><button class='btn' data-a='newp'>+ Add base or programme</button></div>";
   h+=table(["Type","Name","Venue","Dates","Time","Participation","Judges mapped","Status",""],S.programmes.map(function(p){
     var n=S.assign.filter(function(a){return a.programmeId===p.id}).length;
-    return "<tr><td>"+(p.type==="base"?"Base":"Judged")+"</td><td><b>"+esc(p.name)+"</b></td><td>"+esc(p.venue)+"</td><td>"+esc(p.date)+(p.endDate&&p.endDate!==p.date?" to "+esc(p.endDate):"")+"</td><td>"+esc(p.start)+" - "+esc(p.end)+"</td><td>"+(p.type==="base"?"-":"District team")+"</td><td>"+n+"</td><td>"+(p.active===false?"<span class='pill off'>inactive</span>":"<span class='pill'>active</span>")+"</td><td><button class='btn sec sm' data-a='editp' data-id='"+esc(p.id)+"'>Edit</button> <button class='btn sec sm' data-a='delp' data-id='"+esc(p.id)+"'>Delete</button></td></tr>"}))+"</div>";
+    return "<tr><td>"+(p.type==="base"?(p.stall?"Stall":"Base"):"Judged")+"</td><td><b>"+esc(p.name)+"</b></td><td>"+esc(p.venue)+"</td><td>"+esc(p.date)+(p.endDate&&p.endDate!==p.date?" to "+esc(p.endDate):"")+"</td><td>"+esc(p.start)+" - "+esc(p.end)+"</td><td>"+(p.type==="base"?"-":"District team")+"</td><td>"+n+"</td><td>"+(p.active===false?"<span class='pill off'>inactive</span>":"<span class='pill'>active</span>")+"</td><td><button class='btn sec sm' data-a='editp' data-id='"+esc(p.id)+"'>Edit</button> <button class='btn sec sm' data-a='delp' data-id='"+esc(p.id)+"'>Delete</button></td></tr>"}))+"</div>";
   $("t-prog").innerHTML=h;
 }
 function critRow(c){return "<div class='crit'><input placeholder='Criterion name' value='"+esc(c.name||"")+"' data-cid='"+esc(c.id||"")+"'><input type='hidden' value='5'><button class='btn sec sm' data-a='delcrit'>x</button></div>"}
 function progForm(p){
   p=p||{type:"judged",participation:"individual",active:true,date:today(),endDate:"",start:"09:00",end:"17:00",criteria:[{name:"",max:10}]};
   dlg("<h3 style='margin-top:0'>"+(p.id?"Edit":"Add")+" base or programme</h3>"+
-   "<div class='row'><div><label class='f'>Type</label><select id='pf_type'><option value='base'"+(p.type==="base"?" selected":"")+">Adventure base</option><option value='judged'"+(p.type!=="base"?" selected":"")+">Judged programme</option></select></div><div><label class='f'>Active</label><select id='pf_active'><option value='1'"+(p.active!==false?" selected":"")+">Active</option><option value='0'"+(p.active===false?" selected":"")+">Inactive</option></select></div></div>"+
+   "<div class='row'><div><label class='f'>Type</label><select id='pf_type'><option value='base'"+(p.type==="base"&&!p.stall?" selected":"")+">Adventure base</option><option value='stall'"+(p.type==="base"&&p.stall?" selected":"")+">Stall (run by a Stall Owner)</option><option value='judged'"+(p.type!=="base"?" selected":"")+">Judged programme</option></select></div><div><label class='f'>Active</label><select id='pf_active'><option value='1'"+(p.active!==false?" selected":"")+">Active</option><option value='0'"+(p.active===false?" selected":"")+">Inactive</option></select></div></div>"+
    "<label class='f'>Name</label><input id='pf_name' value='"+esc(p.name||"")+"'>"+
    "<label class='f'>Venue</label><input id='pf_venue' value='"+esc(p.venue||"")+"'>"+
    "<div class='row'><div><label class='f'>Start date</label><input type='date' id='pf_date' value='"+esc(p.date||"")+"'></div><div><label class='f'>End date (blank = same day)</label><input type='date' id='pf_end' value='"+esc(p.endDate&&p.endDate!==p.date?p.endDate:"")+"'></div></div>"+
@@ -312,15 +312,15 @@ function progForm(p){
    "<div id='pf_j'><div class='mut' style='margin:8px 0'>Judged per district team. Each criterion is graded A to E and the average of all judges is taken.</div>"+
    "<label class='f'>Judging criteria (graded A to E)</label><div id='pf_crit'>"+(p.criteria||[]).map(critRow).join("")+"</div><button class='btn sec sm' data-a='addcrit'>+ Criterion</button></div>"+
    "<div style='margin-top:16px;display:flex;gap:8px;justify-content:flex-end'><button class='btn sec' data-a='close'>Cancel</button><button class='btn' data-a='savep' data-id='"+esc(p.id||"")+"'>Save</button></div>");
-  var tg=function(){$("pf_j").hidden=$("pf_type").value==="base"};$("pf_type").onchange=tg;tg();
+  var tg=function(){$("pf_j").hidden=$("pf_type").value!=="judged"};$("pf_type").onchange=tg;tg();
 }
 async function saveProg(id){
-  var type=$("pf_type").value,name=$("pf_name").value.trim(),date=$("pf_date").value;
+  var sel=$("pf_type").value,type=sel==="stall"?"base":sel,name=$("pf_name").value.trim(),date=$("pf_date").value;
   if(!name||!date){toast("Name and start date are required");return}
   var crit=[];if(type!=="base"){Array.prototype.forEach.call($("pf_crit").children,function(r,i){var n=r.children[0].value.trim(),m=5;if(n)crit.push({id:r.children[0].dataset.cid||("c"+Date.now()+i),name:n,max:m})});
     if(!crit.length){toast("Add at least one criterion");return}}
   var pid=id||doc(collection(db,"programmes")).id;
-  var data={type:type,name:name,venue:$("pf_venue").value.trim(),date:date,endDate:$("pf_end").value||date,start:$("pf_start").value,end:$("pf_close").value,description:$("pf_desc").value.trim(),participation:type==="base"?"individual":"group",active:$("pf_active").value==="1",criteria:crit,updatedAt:serverTimestamp()};
+  var data={type:type,name:name,venue:$("pf_venue").value.trim(),date:date,endDate:$("pf_end").value||date,start:$("pf_start").value,end:$("pf_close").value,description:$("pf_desc").value.trim(),participation:type==="base"?"individual":"group",active:$("pf_active").value==="1",criteria:crit,stall:sel==="stall",updatedAt:serverTimestamp()};
   try{await setDoc(doc(db,"programmes",pid),data);audit("save_programme",pid+" "+name);closeDlg();toast("Saved")}catch(e){toast("Could not save: "+e.code)}
 }
 
