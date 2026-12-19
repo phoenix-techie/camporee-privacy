@@ -210,7 +210,8 @@ function sheetUrl(){try{return localStorage.getItem("sheetUrl")||""}catch(e){ret
 async function sheetFallback(){S.sheet=null;var u=sheetUrl().trim();var c=S.counts;if(!u||u.indexOf("https://script.google.com/")!==0)return;if(c.reg!=null&&c.att!=null&&c.scan!=null)return;try{var ctl=new AbortController();var tm=setTimeout(function(){ctl.abort()},15000);var r=await fetch(u+(u.indexOf("?")<0?"?":"&")+"action=summary",{signal:ctl.signal});clearTimeout(tm);var j=await r.json();if(j&&j.ok)S.sheet=j}catch(e){}}
 window.sheetUrlStore=function(v){try{localStorage.setItem("sheetUrl",(v||"").trim())}catch(e){}};
 window.sheetUrlSave=function(){refreshCounts()};
-function sheetNotice(sh,bad){var m=bad?(sh?"Firebase is not answering. These numbers come from the Google Sheet backup (day "+esc(sh.day)+"). Meal counts are not in the Sheet.":"Firebase is not answering (daily limit reached or offline). Paste the Sheet backup link below to show numbers from the Google Sheet."):"Sheet backup link (used only when Firebase is not answering):";return "<div class='box'><b>"+m+"</b><br><input id='shu' style='width:70%' placeholder='https://script.google.com/macros/s/.../exec' value='"+esc(sheetUrl())+"' oninput='sheetUrlStore(this.value)'> <button onclick='sheetUrlSave()'>Save</button></div>"}
+function sheetNotice(sh,bad){if(!bad)return "";return "<div class='mut' style='margin:0 0 10px'>"+(sh?"Showing figures from the Google Sheet backup (day "+esc(sh.day)+"). Meal counts are not kept in the Sheet.":"Live figures are temporarily unavailable. Open Backup settings at the bottom of this page to show Google Sheet figures.")+"</div>"}
+function sheetSettings(){return "<details class='box'><summary>Backup settings</summary><p class='mut'>Paste the Google Sheet web app link once. It is used only when live figures cannot be loaded.</p><input id='shu' style='width:70%' placeholder='https://script.google.com/macros/s/.../exec' value='"+esc(sheetUrl())+"' oninput='sheetUrlStore(this.value)'> <button onclick='sheetUrlSave()'>Save</button></details>"}
 
 // ---------- Tabs ----------
 $("nav").onclick=function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;
@@ -248,7 +249,7 @@ function drawLive(){
     var live=now-ms(d.lastSeen)<600000;
     return "<tr><td>"+esc(d.name)+" <span class='mut'>"+esc(d.bsgId)+"</span></td><td>"+esc(S.roles[d.role]||d.role)+"</td><td>"+(live?"<span class='pill live'>active</span> ":"")+fmt(d.lastSeen)+"</td><td>"+((d.firestorePending||d.drivePending)?"<span class='pill off'>pending</span>":"synced")+"</td><td>"+esc(d.appVersion)+"</td></tr>"}))+"</div>";
   h+="<div class='box'><h3>Live activity</h3>"+table(["Time","Event"],feed())+"</div>";
-  $("t-live").innerHTML=h;
+  h+=sheetSettings();$("t-live").innerHTML=h;
 }
 function card(n,l){return "<div class='card'><div class='n'>"+(n==null?"-":esc(n))+"</div><div class='l'>"+l+"</div></div>"}
 
