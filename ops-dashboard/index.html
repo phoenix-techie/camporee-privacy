@@ -205,7 +205,7 @@ function startAll(){
   refreshCounts();timer=setInterval(function(){refreshCounts();render()},20000);
 }
 async function cnt(name){try{var c=await getCountFromServer(query(collection(db,name),where("date","==",today())));return c.data().count}catch(e){return null}}
-async function refreshCounts(){S.counts.att=await cnt("attendance");S.counts.scan=await cnt("scans");S.counts.meal=await cnt("meals");render()}
+async function refreshCounts(){if(S.counts.reg==null){try{var rc=await getCountFromServer(collection(db,"participants"));S.counts.reg=rc.data().count}catch(e){}}S.counts.att=await cnt("attendance");S.counts.scan=await cnt("scans");S.counts.meal=await cnt("meals");render()}
 
 // ---------- Tabs ----------
 $("nav").onclick=function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;
@@ -235,7 +235,7 @@ function drawLive(){
   var online=S.devices.filter(function(d){return now-ms(d.lastSeen)<600000});
   var c=S.counts;
   var h="<div class='cards'>"+
-   card(c.reg,"Registered participants")+card(c.att,"Present today")+card(c.scan,"Base scans today")+card(c.meal,"Meal scans today")+card(online.length,"Devices active (10 min)")+"</div>";
+   card(c.reg,"Registered participants")+card(c.att!=null?c.att:(attStat?attStat.total:null),"Present today")+card(c.scan,"Base scans today")+card(c.meal!=null?c.meal:(meals.length?meals.reduce(function(a,m){return a+(m.total||0)},0):null),"Meal scans today")+card(online.length,"Devices active (10 min)")+"</div>";
   h+="<div class='grid2'><div class='box'><h3>Attendance today by district</h3>"+table(["District","Present"],dist.map(function(d){return "<tr><td>"+esc(d[0])+"</td><td>"+esc(d[1])+"</td></tr>"}))+"</div>";
   h+="<div class='box'><h3>Meals today</h3>"+table(["Meal","Scanned"],meals.map(function(m){return "<tr><td>"+esc(m.meal)+"</td><td>"+esc(m.total)+"</td></tr>"}))+"</div></div>";
   h+="<div class='box'><h3>Officials working now</h3>"+table(["Name","Role","Last seen","Pending sync","App"],S.devices.map(function(d){
