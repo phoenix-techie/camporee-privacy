@@ -206,12 +206,12 @@ function startAll(){
 }
 async function cnt(name){try{var c=await getCountFromServer(query(collection(db,name),where("date","==",today())));return c.data().count}catch(e){return null}}
 async function refreshCounts(){if(S.counts.reg==null){try{var rc=await getCountFromServer(collection(db,"participants"));S.counts.reg=rc.data().count}catch(e){}}S.counts.att=await cnt("attendance");S.counts.scan=await cnt("scans");S.counts.meal=await cnt("meals");await sheetFallback();render()}
-function sheetUrl(){try{return localStorage.getItem("sheetUrl")||""}catch(e){return ""}}
+function sheetUrl(){return "https://script.google.com/macros/s/AKfycbx516ZbiNRrGzR-NkD_WVpuXO0kpYL4Jh3nI4yVcfBZ3YBeDB7Cj7pF7hqs_msCdBZ6/exec"}
 async function sheetFallback(){S.sheet=null;var u=sheetUrl().trim();var c=S.counts;if(!u||u.indexOf("https://script.google.com/")!==0)return;if(c.reg!=null&&c.att!=null&&c.scan!=null)return;try{var ctl=new AbortController();var tm=setTimeout(function(){ctl.abort()},15000);var r=await fetch(u+(u.indexOf("?")<0?"?":"&")+"action=summary",{signal:ctl.signal});clearTimeout(tm);var j=await r.json();if(j&&j.ok)S.sheet=j}catch(e){}}
 window.sheetUrlStore=function(v){try{localStorage.setItem("sheetUrl",(v||"").trim())}catch(e){}};
 window.sheetUrlSave=function(){refreshCounts()};
-function sheetNotice(sh,bad){if(!bad)return "";return "<div class='mut' style='margin:0 0 10px'>"+(sh?"Showing figures from the Google Sheet backup (day "+esc(sh.day)+"). Meal counts are not kept in the Sheet.":"Live figures are temporarily unavailable. Open Backup settings at the bottom of this page to show Google Sheet figures.")+"</div>"}
-function sheetSettings(){return "<details class='box'><summary>Backup settings</summary><p class='mut'>Paste the Google Sheet web app link once. It is used only when live figures cannot be loaded.</p><input id='shu' style='width:70%' placeholder='https://script.google.com/macros/s/.../exec' value='"+esc(sheetUrl())+"' oninput='sheetUrlStore(this.value)'> <button onclick='sheetUrlSave()'>Save</button></details>"}
+function sheetNotice(sh,bad){return ""}
+function sheetSettings(){return ""}
 
 // ---------- Tabs ----------
 $("nav").onclick=function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;
