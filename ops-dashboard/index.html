@@ -76,6 +76,8 @@ video{width:100%;border-radius:8px;background:#000}
     <button data-t="part">Participants</button>
     <button data-t="assign">Assignments</button>
     <button data-t="ins">Insights</button>
+    <button data-t="fb">Feedback</button>
+    <button data-t="cmp">Complaints</button>
     <button data-t="logs">Logs</button>
   </nav>
   <main>
@@ -86,6 +88,8 @@ video{width:100%;border-radius:8px;background:#000}
     <section id="t-part" hidden></section>
     <section id="t-assign" hidden></section>
     <section id="t-ins" hidden></section>
+    <section id="t-fb" hidden></section>
+    <section id="t-cmp" hidden></section>
     <section id="t-logs" hidden></section>
   </main>
 </div>
@@ -189,6 +193,7 @@ function startAll(){
   listen(collection(db,"roles"),function(s){S.roles={};s.docs.forEach(function(d){S.roles[d.id]=d.data().displayName||d.id})});
   listen(collection(db,"assignments"),function(s){S.assign=dat(s)});
   listen(collection(db,"scores"),function(s){S.scores=dat(s)});
+  listen(collection(db,"tickets"),function(s){S.tickets=dat(s).sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0)})});
   listen(collection(db,"published"),function(s){S.pub={};dat(s).forEach(function(x){S.pub[x.id]=x})});
   listen(collection(db,"devices"),function(s){S.devices=dat(s).sort(function(a,b){return ms(b.lastSeen)-ms(a.lastSeen)})});
   listen(collection(db,"stats"),function(s){S.stats=dat(s)});
@@ -205,8 +210,8 @@ async function refreshCounts(){S.counts.att=await cnt("attendance");S.counts.sca
 // ---------- Tabs ----------
 $("nav").onclick=function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;
   Array.prototype.forEach.call($("nav").children,function(x){x.classList.toggle("on",x===b)});
-  ["live","rank","prog","off","part","assign","ins","logs"].forEach(function(k){$("t-"+k).hidden=(k!==tab)});render()};
-function draw(){if(!me)return;({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,ins:drawIns,part:drawPart,logs:drawLogs})[tab]()}
+  ["live","rank","prog","off","part","assign","ins","fb","cmp","logs"].forEach(function(k){$("t-"+k).hidden=(k!==tab)});render()};
+function draw(){if(!me)return;({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,ins:drawIns,fb:drawFb,cmp:drawCmp,part:drawPart,logs:drawLogs})[tab]()}
 
 function table(head,rows){return "<table><thead><tr>"+head.map(function(h){return "<th>"+h+"</th>"}).join("")+"</tr></thead><tbody>"+(rows.length?rows.join(""):"<tr><td colspan='"+head.length+"' class='mut'>Nothing yet.</td></tr>")+"</tbody></table>"}
 
@@ -636,6 +641,32 @@ async function testGo(){
     await audit("remove_test_data","officials "+n.off+", assignments "+n.asg+", flagged records "+n.flag);
     closeDlg();toast("Removed: "+n.off+" test officials, "+n.asg+" mappings, "+n.flag+" flagged records.");
   }catch(e){msg.textContent="Failed: "+(e.message||e)}
+}
+
+// ---------- Feedback and complaints ----------
+var TK={f:"all"};
+window.TKset=function(v){TK.f=v;render()};
+function tkStat(s){return s==="pending"?["Pending","#b26a00"]:s==="review"?["Sent for review","#1565c0"]:s==="resolved"?["Resolved","#1b5e20"]:["Received","#555"]}
+function tkTime(x){return x?new Date(x).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""}
+function tkCard(t){
+  var st=tkStat(t.status);
+  var s="<div class='box'><div style='display:flex;justify-content:space-between;gap:8px'><b>"+esc(t.name)+"</b><b style='color:"+st[1]+"'>"+st[0]+"</b></div>"
+    +"<div class='mut'>"+esc(t.district||"No district")+(t.region?" &middot; "+esc(t.region)+" region":"")+" &middot; "+esc(t.bsgId)+" &middot; "+tkTime(t.createdAt)+"</div>"
+    +"<p style='white-space:pre-wrap;margin:8px 0'>"+esc(t.text)+"</p>";
+  if(t.kind==="complaint"&&t.reviewBy)s+="<div style='color:#1565c0'>Solution from "+esc(t.reviewByName||"officer")+" ("+tkTime(t.reviewAt)+"): "+esc(t.reviewNote||"No comment added.")+"</div>";
+  if(t.status==="resolved"&&t.resolvedAt)s+="<div class='mut'>Resolved on "+tkTime(t.resolvedAt)+"</div>";
+  return s+"</div>";
+}
+function drawFb(){
+  var l=(S.tickets||[]).filter(function(t){return t.kind==="feedback"});
+  $("t-fb").innerHTML="<div class='box'><h3>Feedback from Contingent Leaders ("+l.length+")</h3></div>"+(l.length?l.map(tkCard).join(""):"<div class='box mut'>No feedback yet.</div>");
+}
+function drawCmp(){
+  var all=(S.tickets||[]).filter(function(t){return t.kind==="complaint"});
+  var n={pending:0,review:0,resolved:0};all.forEach(function(t){if(n[t.status]!==undefined)n[t.status]++});
+  var l=all.filter(function(t){return TK.f==="all"||t.status===TK.f});
+  var sel="<select onchange='TKset(this.value)' style='width:auto'>"+[["all","All"],["pending","Pending"],["review","Sent for review"],["resolved","Resolved"]].map(function(o){return "<option value='"+o[0]+"'"+(TK.f===o[0]?" selected":"")+">"+o[1]+"</option>"}).join("")+"</select>";
+  $("t-cmp").innerHTML="<div class='box'><h3>Complaints ("+all.length+")</h3><div>Pending <b>"+n.pending+"</b> &middot; Sent for review <b>"+n.review+"</b> &middot; Resolved <b>"+n.resolved+"</b></div><div style='margin-top:8px'>Show: "+sel+"</div></div>"+(l.length?l.map(tkCard).join(""):"<div class='box mut'>No complaints here.</div>");
 }
 
 // ---------- Logs ----------
