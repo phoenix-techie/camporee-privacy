@@ -354,7 +354,7 @@ function offForm(o,isNew){
    "<label class='f'>Name</label><input id='of_name' value='"+esc(o.name||"")+"'>"+
    "<div class='row'><div><label class='f'>District</label><input id='of_dist' value='"+esc(o.district||"")+"'></div><div><label class='f'>Phone</label><input id='of_phone' value='"+esc(o.phone||"")+"'></div></div>"+
    "<div class='row'><div><label class='f'>Role</label><select id='of_role'><option value=''>Select role</option>"+roleOpts(o.role)+"</select></div><div><label class='f'>Status</label><select id='of_act'><option value='1'"+(o.active!==false?" selected":"")+">Active</option><option value='0'"+(o.active===false?" selected":"")+">Inactive</option></select></div></div>"+
-   (isNew?"<div class='mut' style='margin-top:8px'>The starting PIN is 0000. The official must change it at the first sign-in.</div>":"")+
+   (isNew?"<div class='mut' style='margin-top:8px'>The starting PIN is 6767. The official must change it at the first sign-in.</div>":"")+
    "<input type='hidden' id='of_type' value='"+esc(o.registrationType||"")+"'>"+
    "<div style='margin-top:16px;display:flex;gap:8px;justify-content:flex-end'><button class='btn sec' data-a='close'>Cancel</button><button class='btn' data-a='saveo' data-new='"+(isNew?1:0)+"'>Save</button></div>");
 }
@@ -378,7 +378,7 @@ async function saveOff(isNew){
       var ex=await getDoc(doc(db,"officials",id));if(ex.exists()){toast("This BSG ID is already an official");return}
       var b=writeBatch(db);
       b.set(doc(db,"officials",id),Object.assign({photoFileId:"",mustChangePin:true,createdAt:now,createdBy:me.bsgId},base));
-      b.set(doc(db,"credentials",id),{pinHash:await sha("camporee2026|"+id+"|0000"),updatedAt:now,updatedBy:me.bsgId});
+      b.set(doc(db,"credentials",id),{pinHash:await sha("camporee2026|"+id+"|6767"),updatedAt:now,updatedBy:me.bsgId});
       await b.commit();
     }else{
       var cur=S.officials.find(function(x){return x.bsgId===id})||{};
@@ -389,12 +389,12 @@ async function saveOff(isNew){
 }
 async function resetPin(id){
   var o=S.officials.find(function(x){return x.bsgId===id});
-  if(!confirm("Reset the PIN for "+(o?o.name:id)+" to 0000?"))return;
+  if(!confirm("Reset the PIN for "+(o?o.name:id)+" to 6767?"))return;
   try{
     var now=serverTimestamp(),b=writeBatch(db);
-    b.set(doc(db,"credentials",id),{pinHash:await sha("camporee2026|"+id+"|0000"),updatedAt:now,updatedBy:me.bsgId});
+    b.set(doc(db,"credentials",id),{pinHash:await sha("camporee2026|"+id+"|6767"),updatedAt:now,updatedBy:me.bsgId});
     b.update(doc(db,"officials",id),{mustChangePin:true,updatedAt:now});
-    await b.commit();audit("reset_pin",id);toast("PIN reset to 0000")
+    await b.commit();audit("reset_pin",id);toast("PIN reset to 6767")
   }catch(e){toast("Could not reset: "+e.code)}
 }
 
