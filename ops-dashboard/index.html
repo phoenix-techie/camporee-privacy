@@ -204,6 +204,7 @@ function startAll(){
   listen(query(collection(db,"meals"),orderBy("scannedAt","desc"),limit(20)),function(s){S.meal=dat(s)});
   getCountFromServer(collection(db,"participants")).then(function(c){S.counts.reg=c.data().count;render()}).catch(function(){});
   refreshCounts();timer=setInterval(function(){refreshCounts();render()},20000);
+  setTimeout(syncPresence,4000);setInterval(syncPresence,60000);
 }
 async function cnt(name){try{var c=await getCountFromServer(query(collection(db,name),where("date","==",today())));return c.data().count}catch(e){return null}}
 async function refreshCounts(){if(S.counts.reg==null){try{var rc=await getCountFromServer(collection(db,"participants"));S.counts.reg=rc.data().count}catch(e){}}S.counts.att=await cnt("attendance");S.counts.scan=await cnt("scans");S.counts.meal=await cnt("meals");await sheetFallback();render()}
@@ -213,6 +214,31 @@ window.sheetUrlStore=function(v){try{localStorage.setItem("sheetUrl",(v||"").tri
 window.sheetUrlSave=function(){refreshCounts()};
 function sheetNotice(sh,bad){return ""}
 function sheetSettings(){return ""}
+
+// ---------- Anyone scanned at any event counts as present today ----------
+var syncBusy=false;
+async function syncPresence(){
+  if(syncBusy||!me)return;syncBusy=true;
+  try{
+    var day=today();
+    var rs=await Promise.all([getDocs(query(collection(db,"attendance"),where("date","==",day))),getDocs(query(collection(db,"scans"),where("date","==",day))),getDocs(query(collection(db,"meals"),where("date","==",day)))]);
+    var have={},dist={},miss={};
+    rs[0].docs.forEach(function(d){var x=d.data(),id=x.bsgId||d.id.split("_")[1];have[id]=1;var k=x.district||"Unknown";dist[k]=(dist[k]||0)+1});
+    [rs[1],rs[2]].forEach(function(s){s.docs.forEach(function(d){var x=d.data(),id=x.bsgId;if(id&&BSG.test(id)&&!have[id]&&!miss[id])miss[id]=x})});
+    var ids=Object.keys(miss);
+    for(var i=0;i<ids.length;i+=400){
+      var b=writeBatch(db);
+      ids.slice(i,i+400).forEach(function(id){var x=miss[id];
+        b.set(doc(db,"attendance",day+"_"+id),{bsgId:id,name:x.name||"",district:x.district||"",date:day,scannedAt:serverTimestamp(),markedBy:me.bsgId,markedByName:"Auto (scanned at an event)",source:"auto-from-scan"});
+        var k=x.district||"Unknown";dist[k]=(dist[k]||0)+1});
+      await b.commit();
+    }
+    S.presDist=dist;
+    if(ids.length){S.counts.att=null;await refreshCounts();audit("auto_presence",ids.length+" participants marked present because they were scanned at an event")}
+    render();
+  }catch(e){console.error("syncPresence",e)}
+  syncBusy=false;
+}
 
 // ---------- Tabs ----------
 $("nav").onclick=function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;
@@ -239,6 +265,7 @@ function drawLive(){
   var t=today(), now=Date.now();
   var attStat=S.stats.find(function(s){return s.id==="att_"+t}), dist=attStat&&attStat.districts?Object.keys(attStat.districts).map(function(k){return [k,attStat.districts[k]]}).sort(function(a,b){return b[1]-a[1]}):[];
   if(!dist.length&&S.sheet&&S.sheet.byDistrict)dist=Object.keys(S.sheet.byDistrict).map(function(k){return [k,S.sheet.byDistrict[k]]}).sort(function(a,b){return b[1]-a[1]});
+  if(S.presDist&&Object.keys(S.presDist).length)dist=Object.keys(S.presDist).map(function(k){return [k,S.presDist[k]]}).sort(function(a,b){return b[1]-a[1]});
   var meals=S.stats.filter(function(s){return s.kind==="meal"&&s.date===t});
   var online=S.devices.filter(function(d){return now-ms(d.lastSeen)<600000});
   var c=S.counts, sh=S.sheet;
