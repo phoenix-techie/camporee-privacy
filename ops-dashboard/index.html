@@ -66,6 +66,7 @@ video{width:100%;border-radius:8px;background:#000}
   <header>
     <h1>Camporee 2026 - Admin Console <small id="who"></small></h1>
     <label><input type="checkbox" id="showMarks" style="width:auto"> Show marks</label>
+    <button class="btn sm" id="qrbtn">Scan QR</button>
     <button class="btn sec sm" id="out">Sign out</button>
   </header>
   <nav id="nav">
@@ -291,7 +292,7 @@ $("dlg").addEventListener("close",stopCam);
 var camStream=null,camRun=false;
 function stopCam(){camRun=false;if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}}
 async function scanQr(video,onHit){
-  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});}catch(e){toast("Camera not available: "+e.message);return}
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:window.camFacing||"user"}}});}catch(e){toast("Camera not available: "+e.message);return}
   video.srcObject=camStream;await video.play();camRun=true;
   var cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
   (function loop(){
@@ -302,6 +303,35 @@ async function scanQr(video,onHit){
     setTimeout(loop,150);
   })();
 }
+
+// ---------- Scan a BSG ID card QR anywhere in the console ----------
+function qrLookup(){
+  window.camFacing="environment";
+  dlg("<h3 style='margin-top:0'>Scan QR</h3><video id='qv' playsinline muted style='width:100%;max-height:50vh;background:#000'></video><div class='mut' id='qm'>Hold a BSG ID card QR in front of the camera.</div><div id='qres'></div><div style='margin-top:12px;display:flex;gap:8px;justify-content:flex-end'><button class='btn' id='qnext'>Scan next</button><button class='btn sec' data-a='close'>Close</button></div>");
+  $("qnext").onclick=function(){$("qres").innerHTML="";$("qm").textContent="Hold a BSG ID card QR in front of the camera.";scanQr($("qv"),qrShow)};
+  scanQr($("qv"),qrShow);
+}
+async function qrShow(id){
+  $("qm").textContent="Looking up "+id+"...";
+  try{
+    var day=today();
+    var rs=await Promise.all([getDoc(doc(db,"participants",id)),getDoc(doc(db,"officials",id)),getDoc(doc(db,"attendance",day+"_"+id)),getDocs(query(collection(db,"scans"),where("bsgId","==",id)))]);
+    var p=rs[0],o=rs[1],a=rs[2],sc=rs[3].docs.map(function(d){return d.data()}).filter(function(s){return s.date===day});
+    if(!p.exists()&&!o.exists()){$("qm").textContent=id+" is not in the registration list.";return}
+    var d=p.exists()?p.data():o.data();
+    var h="<div class='box' style='margin-top:10px'><h3 style='margin:0 0 6px'>"+esc(d.name||id)+"</h3><table><tbody>"+
+      "<tr><td>BSG ID</td><td>"+esc(id)+"</td></tr>"+
+      "<tr><td>District</td><td>"+esc(d.district||"-")+"</td></tr>"+
+      "<tr><td>Type</td><td>"+esc(d.registrationType||"-")+"</td></tr>"+
+      "<tr><td>Phone</td><td>"+esc(d.phone||"-")+"</td></tr>"+
+      (o.exists()?"<tr><td>Official role</td><td>"+esc(o.data().role||"-")+(o.data().active===false?" (inactive)":"")+"</td></tr>":"")+
+      "<tr><td>Present today</td><td>"+(a.exists()?"<span class='pill'>Yes</span>":"<span class='pill off'>No</span>")+"</td></tr>"+
+      "<tr><td>Bases today</td><td>"+(sc.length?sc.map(function(s){return esc(s.programmeName||"Base")}).join(", "):"None")+"</td></tr>"+
+      "</tbody></table></div>";
+    $("qres").innerHTML=h;$("qm").textContent="Scanned "+id+".";
+  }catch(e){$("qm").textContent="Lookup failed: "+(e.code||e.message)}
+}
+$("qrbtn").onclick=qrLookup;
 
 // ---------- Programmes / bases ----------
 function drawProg(){
