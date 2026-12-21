@@ -499,6 +499,7 @@ async function resetPin(id){
 // ---------- Assignments ----------
 var asProg=null;
 function drawAssign(){
+  var cur=$("ap");if(cur&&document.activeElement===cur)return;
   var judged=S.programmes.filter(function(p){return p.type!=="base"}),all=S.programmes;
   if(!asProg||!all.some(function(p){return p.id===asProg}))asProg=all.length?all[0].id:null;
   var h="<div class='box'><label class='f'>Base or programme</label><select id='ap'>"+all.map(function(p){return "<option value='"+esc(p.id)+"'"+(p.id===asProg?" selected":"")+">"+(p.type==="base"?"[Base] ":"[Judged] ")+esc(p.name)+"</option>"}).join("")+"</select></div>";
@@ -507,7 +508,7 @@ function drawAssign(){
     h+="<div class='box'><h3>Officials mapped to this item</h3>"+table(["Mapped","Name","BSG ID","Role","District"],S.officials.filter(function(o){return o.role!=="main_admin"&&o.active}).map(function(o){
       return "<tr><td><input type='checkbox' style='width:auto' data-a='asg' data-o='"+esc(o.bsgId)+"'"+(on[o.bsgId]?" checked":"")+"></td><td>"+esc(o.name)+"</td><td>"+esc(o.bsgId)+"</td><td>"+esc(S.roles[o.role]||o.role)+"</td><td>"+esc(o.district)+"</td></tr>"}))+"</div>";
   }
-  $("t-assign").innerHTML=h;var s=$("ap");if(s)s.onchange=function(){asProg=s.value;render()};
+  $("t-assign").innerHTML=h;var s=$("ap");if(s)s.onchange=function(){asProg=s.value;s.blur();render()};
 }
 async function setAsg(pid,oid,on){
   var id=pid+"_"+oid;
