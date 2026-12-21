@@ -79,6 +79,8 @@ video{width:100%;border-radius:8px;background:#000}
     <button data-t="ins">Insights</button>
     <button data-t="fb">Feedback</button>
     <button data-t="cmp">Complaints</button>
+    <button data-t="res">Results export</button>
+    <button data-t="po">Program-Officials</button>
     <button data-t="logs">Logs</button>
   </nav>
   <main>
@@ -91,6 +93,8 @@ video{width:100%;border-radius:8px;background:#000}
     <section id="t-ins" hidden></section>
     <section id="t-fb" hidden></section>
     <section id="t-cmp" hidden></section>
+    <section id="t-res" hidden></section>
+    <section id="t-po" hidden></section>
     <section id="t-logs" hidden></section>
   </main>
 </div>
@@ -240,11 +244,48 @@ async function syncPresence(){
   syncBusy=false;
 }
 
+// ---------- Results export (Excel / PDF) ----------
+function loadScript(u){return new Promise(function(res,rej){var s=document.createElement("script");s.src=u;s.onload=res;s.onerror=function(){rej(new Error("Could not load "+u))};document.head.appendChild(s)})}
+var resProg="";
+function resRows(progId){
+  var out=[];
+  S.programmes.filter(function(p){return p.type!=="base"&&(!progId||p.id===progId)}).sort(function(a,b){return (a.date||"").localeCompare(b.date||"")||(a.name||"").localeCompare(b.name||"")}).forEach(function(p){
+    var nC=Math.max(1,((p.criteria)||[]).length),groups={};
+    S.scores.filter(function(s){return s.programmeId===p.id}).forEach(function(s){(groups[s.subjectKey]=groups[s.subjectKey]||[]).push(s)});
+    var list=Object.keys(groups).map(function(k){var g=groups[k],t=g.map(function(x){return Number(x.total)||0}),avg=t.reduce(function(a,b){return a+b},0)/t.length;return {key:k,members:g[0].members||[],district:g[0].district||"",avg:avg,judges:g.length}}).sort(function(a,b){return b.avg-a.avg});
+    var rank=0,prev=null;list.forEach(function(r,i){if(prev===null||r.avg!==prev){rank=i+1;prev=r.avg}r.rank=rank});
+    list.forEach(function(r){
+      var who=r.members.length?r.members.map(nameOf).join(" & "):"";
+      out.push([p.date||"",p.name||"",r.district||"",who,gl(r.avg/nC),Math.round(r.avg*10)/10,r.rank,r.rank<=3?["","1st","2nd","3rd"][r.rank]:""]);
+    });
+  });
+  return out;
+}
+var RES_HEAD=["Date","Programme","District","Participant(s)","Grade","Marks","Rank","Position"];
+function drawRes(){
+  var judged=S.programmes.filter(function(p){return p.type!=="base"});
+  var h="<div class='box'><h3>Results export</h3><div class='row'><div><label class='f'>Programme</label><select id='resp'><option value=''>All programmes</option>"+judged.map(function(p){return "<option value='"+esc(p.id)+"'"+(p.id===resProg?" selected":"")+">"+esc(p.name)+" ("+esc(p.date)+")</option>"}).join("")+"</select></div><div style='align-self:end'><button class='btn' id='resx'>Download Excel</button> <button class='btn sec' id='resf'>Download PDF</button></div></div><div class='mut' style='margin-top:6px'>Columns: date, programme, district, grade, marks, rank. The first three places are marked 1st, 2nd and 3rd.</div></div>";
+  var rows=resRows(resProg);
+  h+="<div class='box'>"+table(RES_HEAD,rows.map(function(r){return "<tr"+(r[6]<=3?" style='background:#fff7d6'":"")+">"+r.map(function(c){return "<td>"+esc(c)+"</td>"}).join("")+"</tr>"}))+"</div>";
+  $("t-res").innerHTML=h;
+  $("resp").onchange=function(){resProg=$("resp").value;render()};
+  $("resx").onclick=async function(){try{if(!window.XLSX)await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");var ws=XLSX.utils.aoa_to_sheet([RES_HEAD].concat(resRows(resProg))),wb=XLSX.utils.book_new();ws["!cols"]=[{wch:12},{wch:28},{wch:20},{wch:30},{wch:8},{wch:8},{wch:6},{wch:10}];XLSX.utils.book_append_sheet(wb,ws,"Results");XLSX.writeFile(wb,"Camporee-2026-Results-"+today()+".xlsx")}catch(e){toast("Export failed: "+e.message)}};
+  $("resf").onclick=async function(){try{if(!window.jspdf)await loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");if(!(window.jspdf&&window.jspdf.jsPDF.API.autoTable))await loadScript("https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js");var d=new window.jspdf.jsPDF({orientation:"landscape"}),rr=resRows(resProg);d.setFontSize(14);d.text("24th State Camporee 2026 - Results",14,14);d.setFontSize(9);d.text("Generated "+today(),14,20);d.autoTable({head:[RES_HEAD],body:rr,startY:24,styles:{fontSize:8},headStyles:{fillColor:[0,100,60]},didParseCell:function(x){if(x.section==="body"&&rr[x.row.index][6]<=3)x.cell.styles.fillColor=[255,247,214]}});d.save("Camporee-2026-Results-"+today()+".pdf")}catch(e){toast("Export failed: "+e.message)}};
+}
+// ---------- Programme - Officials ----------
+function drawPO(){
+  var rows=S.programmes.slice().sort(function(a,b){return (a.date||"").localeCompare(b.date||"")||(a.name||"").localeCompare(b.name||"")}).map(function(p){
+    var ids=S.assign.filter(function(a){return a.programmeId===p.id}).map(function(a){return a.officialBsgId});
+    var names=ids.map(function(id){var o=S.officials.find(function(x){return x.bsgId===id});return o?o.name+(o.active===false?" (inactive)":""):id});
+    return "<tr><td><b>"+esc(p.name)+"</b></td><td>"+(p.type==="base"?(p.stall?"Stall":"Base"):"Judged")+"</td><td>"+esc(p.date||"")+"</td><td>"+ids.length+"</td><td>"+esc(names.join(", "))+"</td></tr>"});
+  $("t-po").innerHTML="<div class='box'><h3>Programme - Officials</h3>"+table(["Programme","Type","Date","Officials","Mapped officials"],rows)+"</div>";
+}
+
 // ---------- Tabs ----------
 $("nav").onclick=function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;
   Array.prototype.forEach.call($("nav").children,function(x){x.classList.toggle("on",x===b)});
-  ["live","rank","prog","off","part","assign","ins","fb","cmp","logs"].forEach(function(k){$("t-"+k).hidden=(k!==tab)});render()};
-function draw(){if(!me)return;({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,ins:drawIns,fb:drawFb,cmp:drawCmp,part:drawPart,logs:drawLogs})[tab]()}
+  ["live","rank","prog","off","part","assign","ins","fb","cmp","res","po","logs"].forEach(function(k){$("t-"+k).hidden=(k!==tab)});render()};
+function draw(){if(!me)return;({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,ins:drawIns,fb:drawFb,cmp:drawCmp,part:drawPart,logs:drawLogs,res:drawRes,po:drawPO})[tab]()}
 
 function table(head,rows){return "<table><thead><tr>"+head.map(function(h){return "<th>"+h+"</th>"}).join("")+"</tr></thead><tbody>"+(rows.length?rows.join(""):"<tr><td colspan='"+head.length+"' class='mut'>Nothing yet.</td></tr>")+"</tbody></table>"}
 
