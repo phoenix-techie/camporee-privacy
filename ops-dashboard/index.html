@@ -390,7 +390,8 @@ function drawOV(){
 $("nav").onclick=function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;
   Array.prototype.forEach.call($("nav").children,function(x){x.classList.toggle("on",x===b)});
   ["live","rank","prog","off","part","assign","ins","fb","cmp","res","po","dg","ov","logs"].forEach(function(k){$("t-"+k).hidden=(k!==tab)});render()};
-function draw(){if(!me)return;({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,ins:drawIns,fb:drawFb,cmp:drawCmp,part:drawPart,logs:drawLogs,res:drawRes,po:drawPO,dg:drawDG,ov:drawOV})[tab]()}
+var lastChg=0;document.addEventListener("change",function(){lastChg=Date.now()},true);
+function draw(){if(!me)return;var ae=document.activeElement;if(ae&&(ae.tagName==="SELECT"||ae.tagName==="INPUT"||ae.tagName==="TEXTAREA")&&Date.now()-lastChg>1500){var sec=$("t-"+tab);if(sec&&sec.contains(ae)&&ae.type!=="checkbox"&&ae.type!=="button"){setTimeout(render,5000);return}}({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,ins:drawIns,fb:drawFb,cmp:drawCmp,part:drawPart,logs:drawLogs,res:drawRes,po:drawPO,dg:drawDG,ov:drawOV})[tab]()}
 
 function table(head,rows){return "<table><thead><tr>"+head.map(function(h){return "<th>"+h+"</th>"}).join("")+"</tr></thead><tbody>"+(rows.length?rows.join(""):"<tr><td colspan='"+head.length+"' class='mut'>Nothing yet.</td></tr>")+"</tbody></table>"}
 
