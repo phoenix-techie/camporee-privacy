@@ -261,6 +261,22 @@ function resRows(progId){
   });
   return out;
 }
+function consMatrix(){
+  var O=ovData(),names=[],idx={},g={};
+  O.byProg.forEach(function(x){if(!x.list.length)return;idx[x.p.id]=names.length;names.push(x.p.name+(x.p.date?" ("+x.p.date.slice(5)+")":""));x.list.forEach(function(r){(g[r.d]=g[r.d]||{})[x.p.id]=r.g})});
+  var ids=O.byProg.filter(function(x){return x.list.length}).map(function(x){return x.p.id});
+  var rows=Object.keys(g).sort().map(function(d){return [d].concat(ids.map(function(id){return g[d][id]||""}))});
+  return {names:names,rows:rows,O:O};
+}
+function addCons(d){
+  var cm=consMatrix(),per=7,n=cm.names.length;
+  for(var s=0;s<n;s+=per){
+    d.addPage();d.setFontSize(12);d.text("Consolidated grades by district ("+(Math.floor(s/per)+1)+" of "+Math.ceil(n/per)+")",14,14);
+    d.autoTable({head:[["District"].concat(cm.names.slice(s,s+per))],body:cm.rows.map(function(r){return [r[0]].concat(r.slice(1+s,1+s+per))}),startY:20,styles:{fontSize:7,halign:"center"},columnStyles:{0:{halign:"left",fontStyle:"bold"}},headStyles:{fillColor:[0,100,60],fontSize:6}});
+  }
+  d.addPage();d.setFontSize(14);d.text("Final result: average grade of each district",14,14);d.setFontSize(8);d.text("Average of the programme scores (out of 5) over all programmes the district took part in.",14,20);
+  d.autoTable({head:[OV_HEAD],body:ovRows(cm.O),startY:24,styles:{fontSize:8},headStyles:{fillColor:[0,100,60]},didParseCell:function(x){if(x.section==="body"&&cm.O.overall[x.row.index].rank<=3)x.cell.styles.fillColor=[255,247,214]}});
+}
 var RES_HEAD=["Date","Programme","District","Participant(s)","Grade","Marks","Rank","Position"];
 function drawRes(){
   var judged=S.programmes.filter(function(p){return p.type!=="base"});
@@ -269,8 +285,8 @@ function drawRes(){
   h+="<div class='box'>"+table(RES_HEAD,rows.map(function(r){return "<tr"+(r[6]<=3?" style='background:#fff7d6'":"")+">"+r.map(function(c){return "<td>"+esc(c)+"</td>"}).join("")+"</tr>"}))+"</div>";
   $("t-res").innerHTML=h;
   $("resp").onchange=function(){resProg=$("resp").value;render()};
-  $("resx").onclick=async function(){try{if(!window.XLSX)await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");var ws=XLSX.utils.aoa_to_sheet([RES_HEAD].concat(resRows(resProg))),wb=XLSX.utils.book_new();ws["!cols"]=[{wch:12},{wch:28},{wch:20},{wch:30},{wch:8},{wch:8},{wch:6},{wch:10}];XLSX.utils.book_append_sheet(wb,ws,"Results");XLSX.writeFile(wb,"Camporee-2026-Results-"+today()+".xlsx")}catch(e){toast("Export failed: "+e.message)}};
-  $("resf").onclick=async function(){try{if(!window.jspdf)await loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");if(!(window.jspdf&&window.jspdf.jsPDF.API.autoTable))await loadScript("https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js");var d=new window.jspdf.jsPDF({orientation:"landscape"}),rr=resRows(resProg);d.setFontSize(14);d.text("24th State Camporee 2026 - Results",14,14);d.setFontSize(9);d.text("Generated "+today(),14,20);d.autoTable({head:[RES_HEAD],body:rr,startY:24,styles:{fontSize:8},headStyles:{fillColor:[0,100,60]},didParseCell:function(x){if(x.section==="body"&&rr[x.row.index][6]<=3)x.cell.styles.fillColor=[255,247,214]}});d.save("Camporee-2026-Results-"+today()+".pdf")}catch(e){toast("Export failed: "+e.message)}};
+  $("resx").onclick=async function(){try{if(!window.XLSX)await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");var ws=XLSX.utils.aoa_to_sheet([RES_HEAD].concat(resRows(resProg))),wb=XLSX.utils.book_new();ws["!cols"]=[{wch:12},{wch:28},{wch:20},{wch:30},{wch:8},{wch:8},{wch:6},{wch:10}];XLSX.utils.book_append_sheet(wb,ws,"Results");var cm=consMatrix();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["District"].concat(cm.names)].concat(cm.rows)),"Consolidated");XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([OV_HEAD].concat(ovRows(cm.O))),"Final average");XLSX.writeFile(wb,"Camporee-2026-Results-"+today()+".xlsx")}catch(e){toast("Export failed: "+e.message)}};
+  $("resf").onclick=async function(){try{if(!window.jspdf)await loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");if(!(window.jspdf&&window.jspdf.jsPDF.API.autoTable))await loadScript("https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js");var d=new window.jspdf.jsPDF({orientation:"portrait"}),rr=resRows(resProg);d.setFontSize(14);d.text("24th State Camporee 2026 - Results",14,14);d.setFontSize(9);d.text("Generated "+today(),14,20);d.autoTable({head:[RES_HEAD],body:rr,startY:24,styles:{fontSize:7},headStyles:{fillColor:[0,100,60]},didParseCell:function(x){if(x.section==="body"&&rr[x.row.index][6]<=3)x.cell.styles.fillColor=[255,247,214]}});addCons(d);d.save("Camporee-2026-Results-"+today()+".pdf")}catch(e){toast("Export failed: "+e.message)}};
 }
 // ---------- Programme - Officials ----------
 function drawPO(){
