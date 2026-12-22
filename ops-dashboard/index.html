@@ -261,6 +261,22 @@ function resRows(progId){
   });
   return out;
 }
+function distData(){
+  var O=ovData(),out=[];
+  O.overall.slice().sort(function(a,b){return a.d.localeCompare(b.d)}).forEach(function(r){
+    var rows=[];O.byProg.forEach(function(x){x.list.forEach(function(e){if(e.d===r.d)rows.push([x.p.name,x.p.date||"",e.g,Math.round(e.s*100)/100])})});
+    out.push({d:r.d,rows:rows,overall:r});
+  });
+  return out;
+}
+function distPages(d){
+  distData().forEach(function(x,i){
+    if(i>0)d.addPage();
+    d.setFontSize(16);d.text(x.d,14,16);d.setFontSize(9);d.text("24th State Camporee 2026 - results by programme",14,22);
+    d.autoTable({head:[["Programme","Date","Grade","Score (out of 5)"]],body:x.rows,startY:27,styles:{fontSize:8},headStyles:{fillColor:[0,100,60]},columnStyles:{2:{halign:"center",fontStyle:"bold"},3:{halign:"center"}}});
+    var y=d.lastAutoTable.finalY+8;d.setFontSize(11);d.text("Final grade: "+x.overall.g+"   |   Overall score: "+(Math.round(x.overall.s*100)/100)+" / 5   |   Rank: "+x.overall.rank+"   |   Programmes: "+x.overall.n,14,y);
+  });
+}
 function consMatrix(){
   var O=ovData(),names=[],idx={},g={};
   O.byProg.forEach(function(x){if(!x.list.length)return;idx[x.p.id]=names.length;names.push(x.p.name+(x.p.date?" ("+x.p.date.slice(5)+")":""));x.list.forEach(function(r){(g[r.d]=g[r.d]||{})[x.p.id]=r.g})});
@@ -280,12 +296,13 @@ function addCons(d){
 var RES_HEAD=["Date","Programme","District","Participant(s)","Grade","Marks","Rank","Position"];
 function drawRes(){
   var judged=S.programmes.filter(function(p){return p.type!=="base"});
-  var h="<div class='box'><h3>Results export</h3><div class='row'><div><label class='f'>Programme</label><select id='resp'><option value=''>All programmes</option>"+judged.map(function(p){return "<option value='"+esc(p.id)+"'"+(p.id===resProg?" selected":"")+">"+esc(p.name)+" ("+esc(p.date)+")</option>"}).join("")+"</select></div><div style='align-self:end'><button class='btn' id='resx'>Download Excel</button> <button class='btn sec' id='resf'>Download PDF</button></div></div><div class='mut' style='margin-top:6px'>Columns: date, programme, district, grade, marks, rank. The first three places are marked 1st, 2nd and 3rd.</div></div>";
+  var h="<div class='box'><h3>Results export</h3><div class='row'><div><label class='f'>Programme</label><select id='resp'><option value=''>All programmes</option>"+judged.map(function(p){return "<option value='"+esc(p.id)+"'"+(p.id===resProg?" selected":"")+">"+esc(p.name)+" ("+esc(p.date)+")</option>"}).join("")+"</select></div><div style='align-self:end'><button class='btn' id='resx'>Download Excel</button> <button class='btn sec' id='resf'>Download PDF</button> <button class='btn sec' id='resd'>District-wise PDF</button></div></div><div class='mut' style='margin-top:6px'>Columns: date, programme, district, grade, marks, rank. The first three places are marked 1st, 2nd and 3rd.</div></div>";
   var rows=resRows(resProg);
   h+="<div class='box'>"+table(RES_HEAD,rows.map(function(r){return "<tr"+(r[6]<=3?" style='background:#fff7d6'":"")+">"+r.map(function(c){return "<td>"+esc(c)+"</td>"}).join("")+"</tr>"}))+"</div>";
   $("t-res").innerHTML=h;
   $("resp").onchange=function(){resProg=$("resp").value;render()};
-  $("resx").onclick=async function(){try{if(!window.XLSX)await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");var ws=XLSX.utils.aoa_to_sheet([RES_HEAD].concat(resRows(resProg))),wb=XLSX.utils.book_new();ws["!cols"]=[{wch:12},{wch:28},{wch:20},{wch:30},{wch:8},{wch:8},{wch:6},{wch:10}];XLSX.utils.book_append_sheet(wb,ws,"Results");var cm=consMatrix();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["District"].concat(cm.names)].concat(cm.rows)),"Consolidated");XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([OV_HEAD].concat(ovRows(cm.O))),"Final average");XLSX.writeFile(wb,"Camporee-2026-Results-"+today()+".xlsx")}catch(e){toast("Export failed: "+e.message)}};
+  $("resx").onclick=async function(){try{if(!window.XLSX)await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");var ws=XLSX.utils.aoa_to_sheet([RES_HEAD].concat(resRows(resProg))),wb=XLSX.utils.book_new();ws["!cols"]=[{wch:12},{wch:28},{wch:20},{wch:30},{wch:8},{wch:8},{wch:6},{wch:10}];XLSX.utils.book_append_sheet(wb,ws,"Results");var cm=consMatrix();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["District"].concat(cm.names)].concat(cm.rows)),"Consolidated");XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([OV_HEAD].concat(ovRows(cm.O))),"Final average");var dr=[["District","Programme","Date","Grade","Score (out of 5)","Final grade of district"]];distData().forEach(function(x){x.rows.forEach(function(r){dr.push([x.d].concat(r).concat([x.overall.g]))})});XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(dr),"By district");XLSX.writeFile(wb,"Camporee-2026-Results-"+today()+".xlsx")}catch(e){toast("Export failed: "+e.message)}};
+  $("resd").onclick=async function(){try{if(!window.jspdf)await loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");if(!(window.jspdf&&window.jspdf.jsPDF.API.autoTable))await loadScript("https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js");var d=new window.jspdf.jsPDF({orientation:"portrait"});distPages(d);d.save("Camporee-2026-District-Results-"+today()+".pdf")}catch(e){toast("Export failed: "+e.message)}};
   $("resf").onclick=async function(){try{if(!window.jspdf)await loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");if(!(window.jspdf&&window.jspdf.jsPDF.API.autoTable))await loadScript("https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js");var d=new window.jspdf.jsPDF({orientation:"portrait"}),rr=resRows(resProg);d.setFontSize(14);d.text("24th State Camporee 2026 - Results",14,14);d.setFontSize(9);d.text("Generated "+today(),14,20);d.autoTable({head:[RES_HEAD],body:rr,startY:24,styles:{fontSize:7},headStyles:{fillColor:[0,100,60]},didParseCell:function(x){if(x.section==="body"&&rr[x.row.index][6]<=3)x.cell.styles.fillColor=[255,247,214]}});addCons(d);d.save("Camporee-2026-Results-"+today()+".pdf")}catch(e){toast("Export failed: "+e.message)}};
 }
 // ---------- Programme - Officials ----------
