@@ -80,7 +80,7 @@ video{width:100%;border-radius:8px;background:#000}
     <button data-t="fb">Feedback</button>
     <button data-t="cmp">Complaints</button>
     <button data-t="res">Results export</button>
-    <button data-t="po">Program-Officials</button><button data-t="dg">District grades</button>
+    <button data-t="po">Program-Officials</button><button data-t="dg">District grades</button><button data-t="ov">Overall results</button>
     <button data-t="logs">Logs</button>
   </nav>
   <main>
@@ -94,7 +94,7 @@ video{width:100%;border-radius:8px;background:#000}
     <section id="t-fb" hidden></section>
     <section id="t-cmp" hidden></section>
     <section id="t-res" hidden></section>
-    <section id="t-po" hidden></section><section id="t-dg" hidden></section>
+    <section id="t-po" hidden></section><section id="t-dg" hidden></section><section id="t-ov" hidden></section>
     <section id="t-logs" hidden></section>
   </main>
 </div>
@@ -309,11 +309,46 @@ function drawDG(){
   h+="<div class='box'><h3>Grades by participant (A to E)</h3><div style='overflow:auto'>"+table(h2,pr)+"</div></div>";
   $("t-dg").innerHTML=h;
 }
+// ---------- Overall results ----------
+function ovData(){
+  var progs=S.programmes.filter(function(p){return p.type!=="base"}).sort(function(a,b){return (a.date||"").localeCompare(b.date||"")||(a.name||"").localeCompare(b.name||"")});
+  var per={},byProg=[];
+  progs.forEach(function(p){
+    var nC=Math.max(1,((p.criteria)||[]).length),groups={},dd={};
+    S.scores.filter(function(s){return s.programmeId===p.id}).forEach(function(s){(groups[s.subjectKey]=groups[s.subjectKey]||[]).push(s)});
+    Object.keys(groups).forEach(function(k){
+      var g=groups[k],t=g.map(function(x){return Number(x.total)||0}),sc=t.reduce(function(a,b){return a+b},0)/t.length/nC;
+      var d=g[0].district||String(k).replace(/^district:/,"").split("#")[0];
+      (dd[d]=dd[d]||[]).push(sc);
+    });
+    var list=[];
+    Object.keys(dd).forEach(function(d){var m=dd[d].reduce(function(a,b){return a+b},0)/dd[d].length;list.push({d:d,s:m,g:gl(m)});(per[d]=per[d]||[]).push({p:p.id,s:m,g:gl(m)})});
+    list.sort(function(a,b){return b.s-a.s});
+    byProg.push({p:p,list:list});
+  });
+  var overall=Object.keys(per).map(function(d){var a=per[d],m=a.reduce(function(x,y){return x+y.s},0)/a.length,c={A:0,B:0,C:0,D:0,E:0};a.forEach(function(x){if(c[x.g]!==undefined)c[x.g]++});return {d:d,n:a.length,s:m,g:gl(m),c:c}}).sort(function(a,b){return b.s-a.s});
+  var rank=0,prev=null;overall.forEach(function(r,i){var v=Math.round(r.s*100);if(prev===null||v!==prev){rank=i+1;prev=v}r.rank=rank});
+  return {progs:progs,overall:overall,byProg:byProg};
+}
+var OV_HEAD=["Rank","District","Programmes","A","B","C","D","E","Overall score (out of 5)","Overall grade"];
+function ovRows(O){return O.overall.map(function(r){return [r.rank,r.d,r.n,r.c.A,r.c.B,r.c.C,r.c.D,r.c.E,Math.round(r.s*100)/100,r.g]})}
+function drawOV(){
+  var O=ovData(),rows=ovRows(O);
+  var h="<div class='box'><div style='display:flex;justify-content:space-between;align-items:center'><h3 style='margin:0'>Overall results by district</h3><button class='btn' id='ovx'>Download Excel</button></div><div class='mut' style='margin:6px 0'>Each programme score is the average of all judges, per criterion (out of 5). A district's overall score is the average across the programmes it took part in. Grades: A 4.5+, B 3.5+, C 2.5+, D 1.5+, E below.</div>"+table(OV_HEAD,rows.map(function(r){return "<tr"+(r[0]<=3?" style='background:#fff7d6'":"")+">"+r.map(function(c,i){return "<td"+(i>=3&&i<=7?" style='text-align:center'":"")+">"+(i===9?"<b>"+esc(c)+"</b>":esc(c))+"</td>"}).join("")+"</tr>"}))+"</div>";
+  h+="<div class='box'><h3>Programme-wise results by grade</h3><div class='mut'>Within each programme the districts are listed from highest to lowest.</div></div>";
+  O.byProg.forEach(function(x){
+    if(!x.list.length)return;
+    var by={A:[],B:[],C:[],D:[],E:[]};x.list.forEach(function(r){if(by[r.g])by[r.g].push(r.d)});
+    h+="<div class='box'><h3>"+esc(x.p.name)+" <span class='mut'>("+esc(x.p.date||"")+")</span></h3>"+table(["Grade","Districts"],["A","B","C","D","E"].map(function(g){return "<tr><td><b>"+g+"</b></td><td>"+(by[g].length?esc(by[g].join(", ")):"<span class='mut'>-</span>")+"</td></tr>"}))+"</div>";
+  });
+  $("t-ov").innerHTML=h;
+  $("ovx").onclick=async function(){try{if(!window.XLSX)await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([OV_HEAD].concat(ovRows(O))),"Overall");var pr=[["Programme","Date","District","Grade","Score (out of 5)"]];O.byProg.forEach(function(x){x.list.forEach(function(r){pr.push([x.p.name,x.p.date||"",r.d,r.g,Math.round(r.s*100)/100])})});XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(pr),"Programme-wise");XLSX.writeFile(wb,"Camporee-2026-Overall-Results-"+today()+".xlsx")}catch(e){toast("Export failed: "+e.message)}};
+}
 // ---------- Tabs ----------
 $("nav").onclick=function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;
   Array.prototype.forEach.call($("nav").children,function(x){x.classList.toggle("on",x===b)});
-  ["live","rank","prog","off","part","assign","ins","fb","cmp","res","po","dg","logs"].forEach(function(k){$("t-"+k).hidden=(k!==tab)});render()};
-function draw(){if(!me)return;({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,ins:drawIns,fb:drawFb,cmp:drawCmp,part:drawPart,logs:drawLogs,res:drawRes,po:drawPO,dg:drawDG})[tab]()}
+  ["live","rank","prog","off","part","assign","ins","fb","cmp","res","po","dg","ov","logs"].forEach(function(k){$("t-"+k).hidden=(k!==tab)});render()};
+function draw(){if(!me)return;({live:drawLive,rank:drawRank,prog:drawProg,off:drawOff,assign:drawAssign,ins:drawIns,fb:drawFb,cmp:drawCmp,part:drawPart,logs:drawLogs,res:drawRes,po:drawPO,dg:drawDG,ov:drawOV})[tab]()}
 
 function table(head,rows){return "<table><thead><tr>"+head.map(function(h){return "<th>"+h+"</th>"}).join("")+"</tr></thead><tbody>"+(rows.length?rows.join(""):"<tr><td colspan='"+head.length+"' class='mut'>Nothing yet.</td></tr>")+"</tbody></table>"}
 
