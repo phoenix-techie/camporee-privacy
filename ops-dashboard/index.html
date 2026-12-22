@@ -251,11 +251,12 @@ var CAMPSTD="__campstd";
 function mergedProgs(){var ins=S.programmes.filter(isInsp);if(!ins.length)return S.programmes;var dates=ins.map(function(p){return p.date||""}).sort();var vp=Object.assign({},ins[0],{id:CAMPSTD,name:"Camping Standard",date:dates[0],endDate:dates[dates.length-1]});return S.programmes.filter(function(p){return !isInsp(p)}).concat([vp])}
 function mergedScores(){var ids={};S.programmes.filter(isInsp).forEach(function(p){ids[p.id]=1});return S.scores.map(function(s){return ids[s.programmeId]?Object.assign({},s,{programmeId:CAMPSTD}):s})}
 var resProg="";
+function skey(s){var k=String(s.subjectKey||"");return k.indexOf("district:")===0?k.replace(/#.*$/,""):k}
 function resRows(progId){
   var out=[];
   mergedProgs().filter(function(p){return p.type!=="base"&&(!progId||p.id===progId)}).sort(function(a,b){return (a.date||"").localeCompare(b.date||"")||(a.name||"").localeCompare(b.name||"")}).forEach(function(p){
     var nC=Math.max(1,((p.criteria)||[]).length),groups={};
-    mergedScores().filter(function(s){return s.programmeId===p.id}).forEach(function(s){(groups[s.subjectKey]=groups[s.subjectKey]||[]).push(s)});
+    mergedScores().filter(function(s){return s.programmeId===p.id}).forEach(function(s){(groups[skey(s)]=groups[skey(s)]||[]).push(s)});
     var list=Object.keys(groups).map(function(k){var g=groups[k],t=g.map(function(x){return Number(x.total)||0}),avg=t.reduce(function(a,b){return a+b},0)/t.length;return {key:k,members:g[0].members||[],district:g[0].district||"",avg:avg,judges:g.length}}).sort(function(a,b){return b.avg-a.avg});
     var rank=0,prev=null;list.forEach(function(r,i){if(prev===null||r.avg!==prev){rank=i+1;prev=r.avg}r.rank=rank});
     list.forEach(function(r){
